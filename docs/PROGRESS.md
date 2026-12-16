@@ -6,8 +6,8 @@ Ultimo aggiornamento: 16 dicembre 2026 · ruleset `babbi-1.0` · versione 0.1.0
 
 La partita locale è completa e giocabile da 2 a 20 giocatori, umani e CPU: draft, scelta segreta,
 gare con tutti i poteri, punteggi, risultati e ripresa dopo il refresh. C'è l'editor per creare
-nuovi Babbi dentro l'app, con import/export JSON. Mancano la sandbox, l'editor di piste, il
-simulatore nell'interfaccia e il multiplayer remoto (P2).
+nuovi Babbi dentro l'app, con import/export JSON, e la sandbox per provare le combinazioni di
+poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplayer remoto (P2).
 
 ## Milestone
 
@@ -27,7 +27,7 @@ simulatore nell'interfaccia e il multiplayer remoto (P2).
 | Gara rapida | fatto | |
 | Pubblicazione su GitHub Pages | fatto | https://albisiot.github.io/corsa-dei-babbi/ a ogni push su `main` |
 | Build a file singolo | fatto | `npm run build:single` |
-| Sandbox nell'interfaccia | da fare | il motore supporta già dadi imposti (`forcedDice`) |
+| Sandbox: 2–6 Babbi, proprietari, pista, caselle, inciampi, ordine, dadi imposti, turno o gara automatici, annulla, export | fatto | `src/engine/sandbox.ts`, `src/ui/Sandbox.tsx`; mai salvata come partita |
 | Editor di Babbi con poteri a regole, import/export JSON | fatto | `src/engine/custom.ts`, `src/ui/Editor.tsx` |
 | Blocchi in più: seconda condizione, caselle speciali, dado in più, «non arretra», punti tolti/rubati | fatto | `src/engine/custom.ts`, `src/engine/race.ts` |
 | Blocchi piccoli: torna alla partenza, «per ogni…», tutti gli ultimi/primi, raddoppio del dado con inciampo, movimento annullato | fatto | `src/engine/custom.ts`, `src/engine/race.ts` |
@@ -39,7 +39,7 @@ simulatore nell'interfaccia e il multiplayer remoto (P2).
 
 ## Test automatici
 
-`npm test`: 152 test in 6 file, tutti verdi.
+`npm test`: 164 test in 8 file, tutti verdi.
 
 - `src/engine/rules.test.ts`: punteggi e posti a premio, ordini del draft, mazzo a 20 giocatori,
   validazione della configurazione e delle piste, movimenti, caselle, sorpassi, fine gara, pareggi,
@@ -57,6 +57,10 @@ simulatore nell'interfaccia e il multiplayer remoto (P2).
   rifiutati.
 - `src/persistence/library.test.ts`: esportazione e reimportazione, identificativi in conflitto,
   file non validi.
+- `src/engine/sandbox.test.ts`: caselle, inciampi, ordine e proprietari, dadi imposti prima e
+  durante la gara, poteri d'inizio gara sì/no, impostazioni non valide, turno e gara automatici
+  riproducibili, dadi imposti vietati fuori dalla sandbox, export, Babbi creati nell'editor.
+- `src/persistence/sandbox.test.ts`: impostazioni salvate mancanti, rotte o fuori misura.
 
 ### Corrispondenza con i test di accettazione della specifica
 
@@ -82,11 +86,16 @@ simulatore nell'interfaccia e il multiplayer remoto (P2).
   elimina con conferma, catalogo con filtro «creati da te», gara rapida con soli Babbi creati
   (draft, potere sul dado scelto dal giocatore, ripresa dopo il refresh), layout da telefono;
   nessun errore in console.
+- Sandbox: Ciclista alla casella 3 e dadi «6 1» usati in ordine; «+3» aggiunto in gara e usato da
+  *Gioca il turno*; *Annulla* con CPU in pausa; *Fino all'arrivo*, *Esporta* (JSON con 58 eventi) e
+  *Ricomincia*; Zia Razzo (creata nell'editor) in mano a un umano: scelta «Raddoppia il dado: 6 →
+  12» a schermo, poi turno saltato per l'inciampo; layout a 375, 800 e 1000 px; partita salvata
+  identica prima e dopo; nessun errore in console.
 
 ## Prossimi passi suggeriti
 
 1. Partite vere con amici per confermare il bilanciamento (il Golfista sembra il più forte).
 2. Nuovi Babbi originali creati con l'editor (o aggiunti al catalogo del gioco).
-3. Sandbox nell'interfaccia: scegli pista, posizioni e dadi per provare le combinazioni.
-4. Editor di piste con import/export JSON.
+3. Editor di piste con import/export JSON.
+4. Simulatore nell'interfaccia (Web Worker, CSV/JSON).
 5. Test Playwright del flusso principale.

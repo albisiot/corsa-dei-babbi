@@ -7,10 +7,11 @@ import type { SaveFile, Settings } from '../persistence/storage';
 import { Catalog, Rules } from './Catalog';
 import { Editor } from './Editor';
 import { GameScreen } from './GameScreen';
+import { Sandbox } from './Sandbox';
 import { Setup } from './Setup';
 import { BabboFace } from './Sprite';
 
-type Screen = 'home' | 'setup' | 'quick' | 'game' | 'catalog' | 'rules' | 'editor';
+type Screen = 'home' | 'setup' | 'quick' | 'game' | 'catalog' | 'rules' | 'editor' | 'sandbox';
 
 const HERO_LANES: { id: string; x: number }[] = [
   { id: 'natale', x: 78 },
@@ -94,6 +95,20 @@ export function App({ initial, initialLibrary }: { initial: SaveFile | null; ini
   if (screen === 'catalog') return <Catalog library={library} onBack={() => setScreen('home')} />;
   if (screen === 'editor') return <Editor library={library} onChange={setLibrary} onBack={() => setScreen('home')} />;
   if (screen === 'rules') return <Rules onBack={() => setScreen('home')} />;
+  if (screen === 'sandbox') {
+    return (
+      <Sandbox
+        library={library}
+        settings={settings}
+        setSettings={setSettingsState}
+        onBack={() => {
+          // La sandbox registra i suoi Babbi personalizzati: si torna a quelli della partita salvata.
+          if (game) syncGameBabbi(game);
+          setScreen('home');
+        }}
+      />
+    );
+  }
   if (screen === 'game' && game) {
     return (
       <GameScreen
@@ -136,6 +151,9 @@ export function App({ initial, initialLibrary }: { initial: SaveFile | null; ini
             </button>
             <button type="button" className="link" onClick={() => setScreen('editor')}>
               {library.length > 0 ? `I miei Babbi (${library.length})` : 'Crea i tuoi Babbi'}
+            </button>
+            <button type="button" className="link" onClick={() => setScreen('sandbox')}>
+              Sandbox
             </button>
             <button type="button" className="link" onClick={() => setScreen('rules')}>
               Come si gioca

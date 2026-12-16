@@ -25,6 +25,8 @@ export interface GameConfig {
   pool?: string[];
   /** Babbi creati nell'editor e usati in questa partita (copia fissata alla creazione). */
   customBabbi?: CustomBabboDef[];
+  /** Gara di prova costruita a mano: non si salva come partita normale. */
+  sandbox?: boolean;
 }
 
 export interface Card {

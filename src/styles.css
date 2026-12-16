@@ -1634,6 +1634,131 @@ button.danger-ghost {
   background: var(--panel2);
 }
 
+/* ---------- Sandbox ---------- */
+.sb-intro {
+  color: var(--on-grass);
+  max-width: 70ch;
+}
+.sb-racers {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.sb-racer {
+  display: grid;
+  grid-template-columns: auto 44px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  background: var(--panel2);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+.sb-racer .face {
+  border-radius: 50%;
+  background: var(--panel);
+}
+.sb-order {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.sb-order button {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+  border-radius: 8px;
+}
+.sb-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 6px 10px;
+  align-items: end;
+}
+.sb-who {
+  grid-column: 1 / -1;
+}
+.sb-field {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.sb-field select,
+.sb-field input,
+.sb-seed input {
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 4px 8px;
+  width: 100%;
+}
+.sb-trip {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 14px;
+}
+.sb-remove {
+  align-self: start;
+}
+.sb-seed {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.sb-seed input {
+  max-width: 180px;
+}
+.sb-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--panel);
+  border-bottom: 2px solid var(--line);
+  padding: 8px max(2vw, 12px);
+}
+.sb-buttons,
+.sb-dice,
+.sb-add,
+.sb-queue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.sb-add button {
+  min-height: 38px;
+  padding: 4px 10px;
+}
+.sb-queue em {
+  color: var(--muted);
+}
+.sb-die {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--chalk);
+  color: #1d1b18;
+  border: 2px solid var(--ink);
+  font-size: 15px;
+}
+.sb-end .log.full {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 980px) {
   .editor-grid {
@@ -1699,6 +1824,25 @@ button.danger-ghost {
   }
 }
 @media (max-width: 600px) {
+  .sb-racer {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .sb-racer > .face {
+    display: none;
+  }
+  .sb-tools {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .sb-buttons button {
+    min-height: 38px;
+    padding: 4px 10px;
+    font-size: 14px;
+  }
+  .sb-add button {
+    min-height: 34px;
+    padding: 2px 8px;
+  }
   .two-col,
   .three-col {
     grid-template-columns: minmax(0, 1fr);

@@ -34,4 +34,19 @@ export { standings } from './race';
 export { botCommand } from './bots';
 export { autoCommand, runGame, botConfig } from './simulation';
 export { abilityOf, playerTotal, racerLabel } from './core';
+export {
+  autoPlay,
+  createSandboxRace,
+  defaultSandboxSetup,
+  exportSandbox,
+  parseDice,
+  SANDBOX_FORMAT,
+  SANDBOX_MAX_DICE,
+  SANDBOX_MAX_PLAYERS,
+  SANDBOX_MAX_RACERS,
+  SANDBOX_MIN_RACERS,
+  validateSandbox,
+  withForcedDice,
+} from './sandbox';
+export type { SandboxPlayer, SandboxRacer, SandboxSetup } from './sandbox';
 export { seedFromString } from './rng';

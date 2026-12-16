@@ -21,6 +21,8 @@ il telecomando e chi guadagna punti senza salire sul podio.
 - **28 Babbi originali**, ognuno con un potere funzionante e testato (catalogo consultabile nel gioco).
 - **Editor dei Babbi** («Crea i tuoi Babbi» nel menu): aspetto, nome e potere costruito con regole
   a blocchi; i Babbi creati entrano nel catalogo e nel mazzo, e si passano agli amici in JSON.
+- **Sandbox** (nel menu): una gara di prova con 2–6 Babbi messi dove vuoi, dadi imposti, turno
+  automatico, annulla e registro esportabile, per provare le combinazioni di poteri.
 - **2 piste**: *Viale della Domenica* (senza caselle speciali) e *Sagra del Caos* (frecce, stelle,
   caselle che fanno inciampare).
 - **CPU** con euristiche che usano solo informazioni pubbliche, velocità regolabile e pausa.
@@ -84,9 +86,10 @@ src/
     bots.ts        CPU
     tracks.ts      piste (dati) e validazione
     simulation.ts  partite CPU contro CPU
+    sandbox.ts     gare di prova costruite a mano
     *.test.ts      test Vitest
-  persistence/   salvataggio in localStorage (partita e libreria dei Babbi creati)
-  ui/            componenti React (menu, setup, draft, gara, risultati, catalogo, editor)
+  persistence/   salvataggio in localStorage (partita, libreria dei Babbi creati, sandbox)
+  ui/            componenti React (menu, setup, draft, gara, risultati, catalogo, editor, sandbox)
   styles.css
 docs/
   RULES_DECISIONS.md  decisioni di regolamento non coperte dalla specifica
@@ -123,9 +126,29 @@ dei Babbi personalizzati con cui è iniziata: modificarli dopo non cambia le par
 amico o da tenere come copia; all'importazione i testi troppo lunghi vengono accorciati, le
 combinazioni non ammesse corrette e gli identificativi già usati sostituiti.
 
+## Sandbox
+
+Dal menu, **Sandbox** apre una gara di prova:
+
+- **Preparazione**: da 2 a 6 Babbi (anche quelli creati nell'editor), ognuno con il suo giocatore,
+  la casella di partenza e l'eventuale inciampo; l'ordine dell'elenco è l'ordine di turno. Si
+  sceglie la pista, da 1 a 6 giocatori umani o CPU, una sequenza di dadi imposti (fino a 60, poi si
+  tira a caso), il seme e se applicare i poteri d'inizio gara.
+- **In gara**: si gioca normalmente, oppure *Gioca il turno* e *Fino all'arrivo* fanno decidere la
+  CPU al posto di chiunque. Durante la gara si possono aggiungere altri dadi imposti; *Annulla*
+  torna indietro di una mossa (fino a 100) e mette in pausa le CPU; *Ricomincia* riparte con le
+  stesse impostazioni, lo stesso seme e gli stessi dadi.
+- **Esporta** scarica un JSON (`format: "corsa-dei-babbi/sandbox"`) con impostazioni, seme,
+  podio, punti e registro completo degli eventi.
+
+La sandbox non tocca la partita salvata: la gara di prova vive solo in memoria e i dadi imposti
+esistono soltanto lì, quindi non si possono usare per barare in una partita normale. Si ricordano
+solo le impostazioni della preparazione.
+
 ## Salvataggi
 
 La partita in corso e le impostazioni stanno in `localStorage` sotto la chiave
-`corsa-dei-babbi.save.v1`; i Babbi creati nell'editor sotto `corsa-dei-babbi.babbi.v1`. Un
+`corsa-dei-babbi.save.v1`; i Babbi creati nell'editor sotto `corsa-dei-babbi.babbi.v1`; le
+impostazioni della sandbox sotto `corsa-dei-babbi.sandbox.v1`. Un
 salvataggio di versione diversa o danneggiato viene ignorato e si riparte dal menu; un Babbo non
 valido viene scartato. Nessun dato lascia il dispositivo.

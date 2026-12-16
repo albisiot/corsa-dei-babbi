@@ -18,7 +18,7 @@ import { Board } from './Board';
 import { BabboCard, Die, PlayerTag, Segmented, Token } from './common';
 import { BabboFace } from './Sprite';
 
-type Dispatch = (cmd: Command) => void;
+export type Dispatch = (cmd: Command) => void;
 
 function usePlayer(game: GameState) {
   return useMemo(() => {
@@ -339,7 +339,7 @@ function Ready({ game }: { game: GameState }) {
 
 // ---------------- Gara ----------------
 
-function Race({ game, dispatch, paused }: { game: GameState; dispatch: Dispatch; paused: boolean }) {
+export function Race({ game, dispatch, paused }: { game: GameState; dispatch: Dispatch; paused: boolean }) {
   const rc = game.race;
   const player = usePlayer(game);
   const [showLog, setShowLog] = useState(false);

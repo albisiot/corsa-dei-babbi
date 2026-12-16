@@ -189,6 +189,26 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
   totali) e usano la forza 1–10 indicata nell'editor per il draft. Per togliere o rubare punti
   contano solo quelli che l'avversario ha: non sprecano il turno contro chi non ne ha.
 
+## 3c. Sandbox
+
+- **Gara di prova, non partita**: `createSandboxRace` costruisce direttamente una gara (senza
+  draft né selezione) con `config.sandbox = true`. Lo stato vive solo nella schermata della
+  sandbox e non passa mai per il salvataggio della partita; si salvano soltanto le impostazioni
+  della preparazione.
+- **Niente cheating nella modalità standard**: `withForcedDice` rifiuta gli stati che non sono di
+  sandbox e l'interfaccia della partita normale non offre dadi imposti. I dadi imposti valgono per
+  ogni tiro della gara, ritiri e dadi in più compresi, nell'ordine in cui sono scritti.
+- **Ordine di turno**: l'ordine dell'elenco. Il primo giocatore è il proprietario del primo Babbo.
+- **Poteri d'inizio gara**: facoltativi. Se attivi, possono spostare o far inciampare i Babbi dopo
+  il piazzamento scelto (come in una gara normale).
+- **Turno automatico**: *Gioca il turno* e *Fino all'arrivo* usano le euristiche delle CPU anche per
+  i Babbi dei giocatori umani. *Annulla* mette in pausa le CPU, altrimenti rigiocherebbero subito la
+  mossa annullata.
+- **Seme**: con lo stesso seme, gli stessi dadi imposti e le stesse scelte la gara si ripete uguale.
+  I dadi aggiunti durante la gara non entrano nelle impostazioni esportate, ma compaiono nel
+  registro come tiri.
+- **Limiti**: 2–6 Babbi, 1–6 giocatori, caselle da 0 alla penultima, fino a 60 dadi imposti.
+
 ## 4. Gara, punti e partita
 
 - La gara termina appena tutti i posti a premio sono assegnati; gli effetti ancora in coda vengono
