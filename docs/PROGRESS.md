@@ -37,7 +37,7 @@ simulatore nell'interfaccia e il multiplayer remoto (P2).
 
 ## Test automatici
 
-`npm test`: 135 test in 6 file, tutti verdi.
+`npm test`: 137 test in 6 file, tutti verdi.
 
 - `src/engine/rules.test.ts`: punteggi e posti a premio, ordini del draft, mazzo a 20 giocatori,
   validazione della configurazione e delle piste, movimenti, caselle, sorpassi, fine gara, pareggi,

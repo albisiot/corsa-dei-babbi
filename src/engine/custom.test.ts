@@ -173,6 +173,23 @@ describe('poteri personalizzati in gara', () => {
     expect(points(s, 0)).toBe(1);
   });
 
+  it("non inciampa e nient'altro, finché il limite lo permette", () => {
+    const b = babbo('saldo', [{ when: 'wouldTrip', effect: 'none', limit: 'perRace', limitCount: 1 }]);
+    expect(describeRule(b.rules[0])).toBe('Quando dovrebbe inciampare, non inciampa. Una volta per gara.');
+    let s = race(b, [{ babbo: b.id, pos: 7 }, { babbo: 'pescatore', pos: 20 }], { dice: [3, 1, 3], track: 'sagra' });
+    s = playTurn(s);
+    expect(pos(s, 0)).toBe(10);
+    expect(racerAt(s, 0).tripped).toBe(false);
+    expect(points(s, 0)).toBe(0);
+    expect(s.log.some((l) => l.text.includes('non inciampa'))).toBe(true);
+    s = playTurn(s);
+    // Rimesso davanti alla pozzanghera: il potere è già stato usato, quindi stavolta inciampa.
+    racerAt(s, 0).pos = 7;
+    s = playTurn(s);
+    expect(pos(s, 0)).toBe(10);
+    expect(racerAt(s, 0).tripped).toBe(true);
+  });
+
   it('potere facoltativo prima di muoversi, una volta per gara', () => {
     const b = babbo('scatto', [{ when: 'beforeMove', who: 'self', effect: 'move', amount: 2, optional: true, limit: 'perRace', limitCount: 1 }]);
     let s = race(b, [{ babbo: b.id }, { babbo: 'pescatore', pos: 10 }], { dice: [3, 2, 1] });
@@ -230,6 +247,32 @@ describe('poteri personalizzati in gara', () => {
     t = answer(t, 'roll');
     expect(pos(t, 0)).toBe(6);
     expect(t.decision?.racerId).toBe('x1');
+  });
+
+  it('dopo il tiro: capovolge il dado (7 meno il tiro) o lo tiene', () => {
+    const b = babbo('sottosopra', [{ when: 'afterRoll', effect: 'flip', limit: 'perRace', limitCount: 1 }]);
+    expect(describeRule(b.rules[0])).toBe('Dopo il suo tiro, può capovolgere il dado (7 meno il tiro). Una volta per gara.');
+    let s = race(b, [{ babbo: b.id }, { babbo: 'pescatore', pos: 20 }], { dice: [2, 1, 2] });
+    s = answer(s, 'roll');
+    expect(s.decision?.kind).toBe('custom');
+    expect(s.decision?.options.map((o) => [o.id, o.label])).toEqual([
+      ['use', 'Capovolgi il dado: 2 → 5'],
+      ['skip', 'Tieni 2'],
+    ]);
+    s = answer(s, 'use');
+    expect(pos(s, 0)).toBe(5);
+    expect(s.log.some((l) => l.text.includes('2 diventa 5'))).toBe(true);
+    s = playTurn(s);
+    // Limite di una volta per gara: al tiro successivo non viene più proposto.
+    s = answer(s, 'roll');
+    expect(pos(s, 0)).toBe(7);
+    expect(s.decision?.racerId).toBe('x1');
+
+    let k = race(b, [{ babbo: b.id }, { babbo: 'pescatore', pos: 20 }], { dice: [2] });
+    k = answer(k, 'roll');
+    k = answer(k, 'skip');
+    expect(pos(k, 0)).toBe(2);
+    expect(racerAt(k, 0).mem.uses[`${b.id}#0`]).toBeUndefined();
   });
 
   it('turno extra a fine turno, mai a catena', () => {
