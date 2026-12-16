@@ -28,7 +28,7 @@ il telecomando e chi guadagna punti senza salire sul podio.
 
 ## Requisiti
 
-Node.js 20 o superiore (sviluppato con Node 24) e npm.
+Node.js 22 o superiore (sviluppato e pubblicato con Node 24) e npm.
 
 ## Comandi
 
