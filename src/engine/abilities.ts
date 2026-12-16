@@ -319,6 +319,7 @@ export function computeMainMove(state: GameState, r: RaceRacer, turn: TurnState)
       mods.push({ abilityId: custom.minDie.abilityId, racerId: r.id, delta: nb - base, text: `il ${base} vale ${nb}`, inBase: true });
       base = nb;
     }
+    if (turn.dieDoubled) base *= 2;
     if (turn.extraRoll !== null) base += turn.extraRoll;
   }
   const others = activeRacers(state).filter((o) => o.id !== r.id);
@@ -347,6 +348,11 @@ export function computeMainMove(state: GameState, r: RaceRacer, turn: TurnState)
   if (custom.double) {
     mods.push({ abilityId: custom.double.abilityId, racerId: r.id, delta: 0, text: 'passi raddoppiati', inBase: true });
     total *= 2;
+  }
+  if (custom.cancel) {
+    // Movimento annullato da un altro Babbo: il riposo del Divano resta da usare.
+    mods.push({ abilityId: custom.cancel.abilityId, racerId: custom.cancel.racerId, delta: 0, text: custom.cancel.text, inBase: true });
+    return { base, mods, doubled: false, distance: 0 };
   }
   const doubled = r.mem.rested;
   if (doubled) total = total * 2 + 1;

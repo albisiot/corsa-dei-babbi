@@ -16,6 +16,8 @@ import {
   allowedEffects,
   allowedTargets,
   amountSpec,
+  scaleAllowed,
+  SCALES,
   describeRule,
   describeRules,
   normalizeRule,
@@ -667,6 +669,15 @@ function RuleCard({
             onChange={(v) => onChange({ amount: v })}
           />
         ) : null}
+        {scaleAllowed(rule) ? (
+          <Select
+            id={`${p}-per`}
+            label="Moltiplicato"
+            value={rule.per ?? 'none'}
+            options={[{ value: 'none' as const, label: '— no, quantità fissa —' }, ...SCALES.map((x) => ({ value: x.id, label: x.label }))]}
+            onChange={(v) => onChange({ per: v === 'none' ? undefined : v })}
+          />
+        ) : null}
         {!setup ? (
           <Select
             id={`${p}-lim`}
@@ -697,6 +708,12 @@ function RuleCard({
         </label>
       ) : null}
       {om === 'always' ? <p className="hint">Chi gioca sceglie ogni volta se usarlo.</p> : null}
+      {t.kind === 'dice' ? (
+        <label className="check">
+          <input type="checkbox" id={`${p}-trip`} checked={rule.selfTrip === true} onChange={(e) => onChange({ selfTrip: e.target.checked })} />
+          Ha un prezzo: chi la usa poi inciampa (salta il prossimo movimento)
+        </label>
+      ) : null}
       <p className="rule-sentence">{describeRule(rule)}</p>
     </li>
   );

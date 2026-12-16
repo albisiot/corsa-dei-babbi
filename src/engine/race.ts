@@ -23,6 +23,7 @@ import { getBabbo } from './babbi';
 import {
   consumeRule,
   customOf,
+  customSrc,
   customRaceStart,
   customWouldGoBack,
   customWouldTrip,
@@ -347,7 +348,7 @@ function stepTurn(state: GameState, turn: TurnState): void {
       }
       const parts: string[] = [];
       if (turn.substitute === 'legs') parts.push('4 passi senza dado');
-      else parts.push(`dado ${turn.face}${turn.extraRoll !== null ? ` + ${turn.extraRoll}` : ''}`);
+      else parts.push(`dado ${turn.face}${turn.dieDoubled ? ' ×2' : ''}${turn.extraRoll !== null ? ` + ${turn.extraRoll}` : ''}`);
       log(state, 'move', `${racerLabel(state, r)}: ${parts.join('')} → ${mm.distance} ${mm.distance === 1 ? 'passo' : 'passi'}.`, {
         racerId: r.id,
       });
@@ -524,18 +525,22 @@ function targetOptions(state: GameState, rule: CustomRule, targets: RaceRacer[])
 function customOptions(state: GameState, turn: TurnState, def: CustomBabboDef, rule: CustomRule, targets: RaceRacer[]): DecisionOption[] | null | 'skip' {
   const face = turn.face;
   const skip = (label: string): DecisionOption => ({ id: 'skip', label });
+  const cost = rule.selfTrip ? 'Poi inciampi: salterai il prossimo movimento' : undefined;
   switch (rule.effect) {
     case 'reroll':
       if (face === null) return 'skip';
-      return [{ id: 'use', label: 'Ritira il dado', detail: 'Terrai il nuovo risultato' }, skip(`Tieni ${face}`)];
+      return [{ id: 'use', label: 'Ritira il dado', detail: cost ?? 'Terrai il nuovo risultato' }, skip(`Tieni ${face}`)];
     case 'flip':
       if (face === null) return 'skip';
-      return [{ id: 'use', label: `Capovolgi il dado: ${face} → ${7 - face}` }, skip(`Tieni ${face}`)];
+      return [{ id: 'use', label: `Capovolgi il dado: ${face} → ${7 - face}`, detail: cost }, skip(`Tieni ${face}`)];
     case 'setFace': {
       const n = rule.amount ?? 6;
       if (face === null || face === n) return 'skip';
-      return [{ id: 'use', label: `Trasforma il ${face} in ${n}` }, skip(`Tieni ${face}`)];
+      return [{ id: 'use', label: `Trasforma il ${face} in ${n}`, detail: cost }, skip(`Tieni ${face}`)];
     }
+    case 'doubleDie':
+      if (face === null || turn.dieDoubled) return 'skip';
+      return [{ id: 'use', label: `Raddoppia il dado: ${face} → ${face * 2}`, detail: cost }, skip(`Tieni ${face}`)];
   }
   if (rule.who === 'chosen') return [...targetOptions(state, rule, targets), ...(rule.optional ? [skip('Non ora')] : [])];
   if (rule.optional) return [{ id: 'use', label: `Usa «${def.power}»`, detail: describeRule(rule) }, skip('Non ora')];
@@ -547,18 +552,29 @@ function applyRule(state: GameState, r: RaceRacer, turn: TurnState, def: CustomB
   turn.cUsed = [...(turn.cUsed ?? []), i];
   consumeRule(state, r, def, i, rule);
   const face = turn.face;
-  if (rule.effect === 'reroll') {
-    log(state, 'ability', `${racerLabel(state, r)} ritira il dado («${def.power}»).`, { racerId: r.id, abilityId: def.id });
-    doRoll(state, r, turn, true);
-    return;
-  }
-  if ((rule.effect === 'flip' || rule.effect === 'setFace') && face !== null) {
-    turn.face = rule.effect === 'flip' ? 7 - face : (rule.amount ?? 6);
-    log(state, 'ability', `${racerLabel(state, r)} cambia il dado: ${face} diventa ${turn.face} («${def.power}»).`, { racerId: r.id, abilityId: def.id });
+  if (['reroll', 'flip', 'setFace', 'doubleDie'].includes(rule.effect)) {
+    if (rule.effect === 'reroll') {
+      log(state, 'ability', `${racerLabel(state, r)} ritira il dado («${def.power}»).`, { racerId: r.id, abilityId: def.id });
+      doRoll(state, r, turn, true);
+    } else if (rule.effect === 'doubleDie' && face !== null) {
+      turn.dieDoubled = true;
+      log(state, 'ability', `${racerLabel(state, r)} raddoppia il dado: ${face} vale ${face * 2} («${def.power}»).`, {
+        racerId: r.id,
+        abilityId: def.id,
+      });
+    } else if (face !== null) {
+      turn.face = rule.effect === 'flip' ? 7 - face : (rule.amount ?? 6);
+      log(state, 'ability', `${racerLabel(state, r)} cambia il dado: ${face} diventa ${turn.face} («${def.power}»).`, {
+        racerId: r.id,
+        abilityId: def.id,
+      });
+    }
+    // Il prezzo della scelta: l'inciampo vale dal prossimo movimento, non tronca quello in corso.
+    if (rule.selfTrip) resolve(state, [{ t: 'trip', racerId: r.id, src: customSrc(r, def) }]);
     return;
   }
   log(state, 'ability', `${racerLabel(state, r)} usa «${def.power}».`, { racerId: r.id, abilityId: def.id });
-  resolve(state, ruleEffects(r, def, rule, targets));
+  resolve(state, ruleEffects(state, r, def, rule, targets));
 }
 
 /** Regole personalizzate di un momento del proprio turno. Restituisce true se aspetta una scelta. */

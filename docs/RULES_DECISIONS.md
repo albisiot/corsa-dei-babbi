@@ -159,6 +159,24 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
 - **Punti tolti e rubati**: «perde punti» colpisce una volta ciascun giocatore coinvolto (mai il
   proprio, anche se ha più Babbi tra i bersagli). «Ruba punti» dà al proprio giocatore solo i punti
   che l'altro aveva davvero: i totali non scendono mai sotto zero.
+- **Torna alla partenza**: è un teletrasporto alla casella 0; il Valigione e «quando lo farebbero
+  arretrare» lo bloccano come ogni altro spostamento all'indietro causato da altri.
+- **«Per ogni…»**: la quantità si moltiplica per il numero di altri Babbi sulla sua casella (mai
+  alla partenza), davanti o dietro di lui, contati quando la regola scatta. Se il conto è zero la
+  regola non scatta e non consuma i limiti d'uso. Non vale per il dado minimo, per la casella di
+  partenza né per le quantità del dado.
+- **Tutti i Babbi più indietro / più avanti**: tutti quelli a pari merito nella posizione estrema,
+  compreso chi ha il potere se è tra loro (a differenza di «il Babbo più avanti», che sceglie uno
+  degli altri). Non valgono per scambi, teletrasporti verso il bersaglio e furti, che vogliono un
+  bersaglio solo.
+- **Raddoppiare il dado**: raddoppia il dado del movimento dopo eventuali modifiche (anche se
+  ritirato dopo) e prima di dado in più e passi extra; vale una volta per turno.
+- **Prezzo dell'inciampo** (solo scelte sul dado): chi usa la scelta inciampa subito, ma l'inciampo
+  vale dal movimento successivo e non tronca quello in corso. Le CPU lo contano come circa 3,5
+  caselle perse e lo accettano solo se il guadagno è maggiore.
+- **Movimento annullato**: un altro Babbo, al momento del movimento col dado, porta i passi a zero.
+  Se più poteri lo annullano scatta solo il primo; il riposo del Divano resta da usare. Non si può
+  annullare il proprio movimento.
 - **Dado in più**: si tira quando il Babbo si muove col dado, dopo eventuali ritiri e modifiche, e
   si somma al tiro come il secondo tiro del Golfista. «Il dado vale almeno N» riguarda solo il primo
   dado; il raddoppio dei passi vale sul totale. Più regole che lo chiedono nello stesso movimento

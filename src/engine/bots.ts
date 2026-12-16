@@ -116,14 +116,18 @@ function chooseCustom(state: GameState, r: RaceRacer, ruleIndex: number, ids: st
   const rule = def?.rules[ruleIndex];
   const fallback = ids.includes('skip') ? 'skip' : ids[0];
   if (!rule) return fallback;
-  const face = race(state).turn?.face ?? null;
+  const turn = race(state).turn;
+  const face = turn?.face ?? null;
+  // Prezzo di un inciampo: circa un turno perso (niente se è immune agli inciampi).
+  const cost = rule.selfTrip && !has(r, 'zen') ? 3.5 : 0;
+  const k = turn?.dieDoubled ? 2 : 1;
   if (rule.effect === 'reroll' && face !== null) {
-    const avg = [1, 2, 3, 4, 5, 6].reduce((s, f) => s + landingValue(state, r, f), 0) / 6;
-    return landingValue(state, r, face) < avg ? 'use' : 'skip';
+    const avg = [1, 2, 3, 4, 5, 6].reduce((s, f) => s + landingValue(state, r, f * k), 0) / 6;
+    return landingValue(state, r, face * k) < avg - cost ? 'use' : 'skip';
   }
-  if ((rule.effect === 'flip' || rule.effect === 'setFace') && face !== null) {
-    const alt = rule.effect === 'flip' ? 7 - face : (rule.amount ?? 6);
-    return landingValue(state, r, alt) > landingValue(state, r, face) ? 'use' : 'skip';
+  if ((rule.effect === 'flip' || rule.effect === 'setFace' || rule.effect === 'doubleDie') && face !== null) {
+    const alt = rule.effect === 'flip' ? (7 - face) * k : rule.effect === 'setFace' ? (rule.amount ?? 6) * k : face * 2;
+    return landingValue(state, r, alt) - cost > landingValue(state, r, face * k) ? 'use' : 'skip';
   }
   const targetIds = ids.filter((x) => x.startsWith('target:'));
   if (targetIds.length > 0) {

@@ -497,6 +497,136 @@ describe('nuovi blocchi', () => {
   });
 });
 
+describe('blocchi piccoli', () => {
+  it('torna alla partenza', () => {
+    const b = babbo('trappola', [{ when: 'passed', who: 'trigger', effect: 'warpToStart', limit: 'perRace', limitCount: 1 }]);
+    expect(describeRule(b.rules[0])).toBe('Quando un altro Babbo lo sorpassa, chi lo sorpassa torna alla partenza. Una volta per gara.');
+    let s = race(b, [{ babbo: 'pescatore' }, { babbo: b.id, pos: 2 }], { dice: [4] });
+    s = playTurn(s);
+    expect(pos(s, 0)).toBe(0);
+    // Il Valigione non si lascia rimandare indietro.
+    let v = race(b, [{ babbo: 'valigione' }, { babbo: b.id, pos: 2 }], { dice: [4] });
+    v = playTurn(v);
+    expect(pos(v, 0)).toBe(4);
+  });
+
+  it('quantità «per ogni…»', () => {
+    const b = babbo('folla', [{ when: 'stops', effect: 'points', amount: 1, per: 'othersOnCell', limit: 'perRace', limitCount: 1 }]);
+    expect(describeRule(b.rules[0])).toBe('Quando si ferma su una casella, guadagna 1 punto per ogni altro Babbo sulla sua casella. Una volta per gara.');
+    let s = race(b, [{ babbo: b.id }, { babbo: 'pescatore', pos: 3 }, { babbo: 'pescatore', pos: 3 }], { dice: [3] });
+    s = playTurn(s);
+    expect(points(s, 0)).toBe(2);
+    // Con il conto a zero la regola non scatta e non consuma l'uso per gara.
+    let z = race(b, [{ babbo: b.id }, { babbo: 'pescatore', pos: 3 }, { babbo: 'pescatore', pos: 3 }], { dice: [2] });
+    z = playTurn(z);
+    expect(points(z, 0)).toBe(0);
+    expect(racerAt(z, 0).mem.uses[`${b.id}#0`]).toBeUndefined();
+
+    const chase = babbo('rincorsa', [{ when: 'ownMove', effect: 'steps', amount: 1, per: 'othersAhead' }]);
+    expect(describeRule(chase.rules[0])).toBe('Quando si muove col dado, fa 1 passo in più per ogni Babbo davanti a lui.');
+    let c = race(chase, [{ babbo: chase.id }, { babbo: 'pescatore', pos: 5 }, { babbo: 'pescatore', pos: 6 }], { dice: [2] });
+    c = playTurn(c);
+    expect(pos(c, 0)).toBe(4);
+
+    const thief = normalizeRule({ when: 'passes', who: 'trigger', effect: 'steal', amount: 1, per: 'othersBehind' });
+    expect(describeRule(thief)).toBe('Quando sorpassa un altro Babbo, ruba 1 punto al giocatore del Babbo sorpassato per ogni Babbo dietro di lui.');
+    // Non vale per il dado minimo né per la casella di partenza.
+    expect(normalizeRule({ when: 'ownMove', effect: 'minDie', amount: 3, per: 'othersAhead' }).per).toBeUndefined();
+    expect(normalizeRule({ when: 'raceStart', effect: 'move', amount: 3, per: 'othersAhead' }).per).toBeUndefined();
+  });
+
+  it('tutti gli ultimi e tutti i primi, a pari merito', () => {
+    const b = babbo('pacer', [{ when: 'turnStart', who: 'allLast', effect: 'move', amount: 2 }]);
+    expect(describeRule(b.rules[0])).toBe("All'inizio del suo turno, tutti i Babbi più indietro avanzano di 2.");
+    const s = race(b, [{ babbo: b.id, pos: 5 }, { babbo: 'pescatore', pos: 1 }, { babbo: 'pescatore', pos: 1 }, { babbo: 'pescatore', pos: 3 }]);
+    expect([pos(s, 0), pos(s, 1), pos(s, 2), pos(s, 3)]).toEqual([5, 3, 3, 3]);
+    // Se è tra gli ultimi avanza anche lui.
+    const t = race(b, [{ babbo: b.id, pos: 1 }, { babbo: 'pescatore', pos: 1 }, { babbo: 'pescatore', pos: 4 }]);
+    expect([pos(t, 0), pos(t, 1), pos(t, 2)]).toEqual([3, 3, 4]);
+
+    const top = babbo('sgambetto', [{ when: 'turnStart', cond: 'isLast', who: 'allLeaders', effect: 'trip' }]);
+    expect(describeRule(top.rules[0])).toBe("All'inizio del suo turno, se è ultimo, tutti i Babbi più avanti inciampano.");
+    const u = race(top, [{ babbo: top.id, pos: 1 }, { babbo: 'pescatore', pos: 6 }, { babbo: 'pescatore', pos: 6 }, { babbo: 'pescatore', pos: 3 }]);
+    expect([1, 2, 3].map((i) => racerAt(u, i).tripped)).toEqual([true, true, false]);
+    // Bersagli multipli: non vanno bene per scambi e furti.
+    expect(normalizeRule({ when: 'turnStart', who: 'allLeaders', effect: 'swap' }).who).not.toBe('allLeaders');
+  });
+
+  it('raddoppiare il dado, pagando con un inciampo', () => {
+    const b = babbo('razzo', [{ when: 'afterRoll', effect: 'doubleDie', selfTrip: true, limit: 'perRace', limitCount: 1 }]);
+    expect(describeRule(b.rules[0])).toBe('Dopo il suo tiro, può raddoppiare il dado, ma poi inciampa. Una volta per gara.');
+    let s = race(b, [{ babbo: b.id }, { babbo: 'pescatore', pos: 20 }], { dice: [3, 2] });
+    s = answer(s, 'roll');
+    expect(s.decision?.options.map((o) => [o.id, o.label, o.detail])).toEqual([
+      ['use', 'Raddoppia il dado: 3 → 6', 'Poi inciampi: salterai il prossimo movimento'],
+      ['skip', 'Tieni 3', undefined],
+    ]);
+    s = answer(s, 'use');
+    // Il movimento in corso non viene troncato; il prossimo sì.
+    expect(pos(s, 0)).toBe(6);
+    expect(s.log.some((l) => l.text.includes('dado 3 ×2 → 6 passi'))).toBe(true);
+    expect(racerAt(s, 0).tripped).toBe(true);
+    s = playTurn(s);
+    s = playTurn(s);
+    expect(pos(s, 0)).toBe(6);
+
+    // Senza prezzo e con un altro potere sul dado: si raddoppia il risultato finale.
+    const free = babbo('doppio', [
+      { when: 'afterRoll', effect: 'setFace', amount: 5 },
+      { when: 'afterRoll', effect: 'doubleDie' },
+    ]);
+    let f = race(free, [{ babbo: free.id }, { babbo: 'pescatore', pos: 20 }], { dice: [2] });
+    f = answer(f, 'roll');
+    f = answer(f, 'use');
+    expect(f.decision?.options[0].label).toBe('Raddoppia il dado: 5 → 10');
+    f = answer(f, 'use');
+    expect(pos(f, 0)).toBe(10);
+    expect(racerAt(f, 0).tripped).toBe(false);
+    // Il prezzo vale solo per le scelte sul dado.
+    expect(normalizeRule({ when: 'beforeMove', effect: 'move', amount: 2, selfTrip: true }).selfTrip).toBeUndefined();
+  });
+
+  it('la CPU raddoppia solo quando conviene pagare l’inciampo', () => {
+    const b = babbo('razzo', [{ when: 'afterRoll', effect: 'doubleDie', selfTrip: true }]);
+    for (const [face, choice] of [
+      [1, 'skip'],
+      [6, 'use'],
+    ] as const) {
+      let s = race(b, [{ babbo: b.id }, { babbo: 'pescatore', pos: 20 }], { dice: [face] });
+      s = answer(s, 'roll');
+      s.players[0].controller = 'bot';
+      expect(botCommand(s, 'p1')).toMatchObject({ optionId: choice });
+    }
+  });
+
+  it('annullare il movimento di un altro Babbo', () => {
+    const b = babbo('vigile', [{ when: 'othersMove', cond: 'faceIs', condValue: 1, effect: 'cancelMove' }]);
+    expect(describeRule(b.rules[0])).toBe('Quando un altro Babbo si muove col dado, se il dado fa 1, quel Babbo non si muove.');
+    let s = race(b, [{ babbo: 'pescatore' }, { babbo: b.id, pos: 5 }], { dice: [1] });
+    s = playTurn(s);
+    expect(pos(s, 0)).toBe(0);
+    expect(s.log.some((l) => l.text.includes('annulla il movimento di Babbo Pescatore (G1)'))).toBe(true);
+    let t = race(b, [{ babbo: 'pescatore' }, { babbo: b.id, pos: 5 }], { dice: [2] });
+    t = playTurn(t);
+    expect(pos(t, 0)).toBe(2);
+    // Non si può annullare il proprio movimento.
+    expect(normalizeRule({ when: 'ownMove', effect: 'cancelMove' }).effect).not.toBe('cancelMove');
+  });
+
+  it('i file importati con i blocchi piccoli sono controllati', () => {
+    const ok = babbo('misto', [
+      { when: 'stops', cond: 'sharesCell', effect: 'points', amount: 1, per: 'othersOnCell' },
+      { when: 'afterRoll', effect: 'doubleDie', selfTrip: true, limit: 'perRace', limitCount: 1 },
+      { when: 'passed', who: 'allLeaders', effect: 'warpToStart', limit: 'perRound' },
+    ]);
+    expect(validateCustomBabbo(ok)).toEqual([]);
+    const badPer = { ...ok, rules: [{ ...ok.rules[0], per: 'tutti' }] };
+    expect(validateCustomBabbo(badPer)[0]).toMatch(/combinazione non ammessa/);
+    const badTrip = { ...ok, rules: [{ ...ok.rules[0], selfTrip: true }] };
+    expect(validateCustomBabbo(badTrip)[0]).toMatch(/combinazione non ammessa/);
+  });
+});
+
 const SAMPLE: CustomBabboDef[] = [
   babbo('s1', [
     { when: 'beforeMove', who: 'chosen', effect: 'trip', optional: true, limit: 'perRace', limitCount: 1 },
@@ -519,6 +649,15 @@ const SAMPLE: CustomBabboDef[] = [
     { when: 'ownMove', cond: 'faceAtMost', condValue: 2, cond2: 'someoneAhead', effect: 'extraDie' },
     { when: 'wouldGoBack', who: 'trigger', effect: 'steal', amount: 1, limit: 'perRound' },
     { when: 'stops', cond: 'cellSpecial', who: 'leader', effect: 'losePoints', amount: 1 },
+  ]),
+  babbo('s8', [
+    { when: 'afterRoll', effect: 'doubleDie', selfTrip: true, limit: 'perRace', limitCount: 2 },
+    { when: 'othersMove', cond: 'faceIs', condValue: 1, effect: 'cancelMove', limit: 'perRound' },
+    { when: 'passed', cond: 'secondHalf', who: 'allLeaders', effect: 'warpToStart', limit: 'perRace', limitCount: 1 },
+  ]),
+  babbo('s9', [
+    { when: 'turnStart', who: 'allLast', effect: 'move', amount: 1, per: 'othersOnCell', limit: 'perRound' },
+    { when: 'stops', effect: 'losePoints', who: 'sameCell', amount: 1, per: 'othersOnCell' },
   ]),
   babbo('s6', [
     { when: 'insteadOfRoll', who: 'chosen', effect: 'swap', limit: 'perRace', limitCount: 1 },

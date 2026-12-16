@@ -113,6 +113,8 @@ export interface TurnState {
   number: number;
   face: number | null;
   extraRoll: number | null;
+  /** Il dado del movimento vale il doppio (scelta sul dado di un potere personalizzato). */
+  dieDoubled?: boolean;
   rerollsLeft: number;
   substitute: 'legs' | null;
   parity: 'pari' | 'dispari' | null;
@@ -336,7 +338,12 @@ export type CustomTarget =
   | 'leader'
   | 'last'
   | 'nearestAhead'
-  | 'nearestBehind';
+  | 'nearestBehind'
+  | 'allLast'
+  | 'allLeaders';
+
+/** "Per ogni…": moltiplica la quantità di una regola. */
+export type CustomScale = 'othersOnCell' | 'othersAhead' | 'othersBehind';
 
 /** Che cosa succede. */
 export type CustomEffect =
@@ -345,6 +352,7 @@ export type CustomEffect =
   | 'points'
   | 'warpToMe'
   | 'warpToTarget'
+  | 'warpToStart'
   | 'swap'
   | 'extraTurn'
   | 'losePoints'
@@ -353,6 +361,8 @@ export type CustomEffect =
   | 'minDie'
   | 'extraDie'
   | 'double'
+  | 'cancelMove'
+  | 'doubleDie'
   | 'reroll'
   | 'flip'
   | 'setFace'
@@ -370,6 +380,10 @@ export interface CustomRule {
   range?: number;
   effect: CustomEffect;
   amount?: number;
+  /** La quantità vale "per ogni…" (se il conto è zero la regola non scatta). */
+  per?: CustomScale;
+  /** Scelte sul dado: chi la usa poi inciampa. */
+  selfTrip?: boolean;
   /** Nel proprio turno: il giocatore può scegliere se usarla. */
   optional?: boolean;
   limit: 'always' | 'perRound' | 'perRace';
