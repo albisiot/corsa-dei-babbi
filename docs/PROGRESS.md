@@ -24,6 +24,7 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
 | CPU | fatto | solo informazioni pubbliche, velocità regolabile, pausa |
 | Salvataggio automatico e ripresa | fatto | `localStorage`, versione di schema e ruleset |
 | Interfaccia: menu, setup, draft, gara, cronaca, risultati, catalogo, regole | fatto | responsive fino a 375 px |
+| Ottimizzazione per iPhone | fatto | pista compatta (6–8 colonne, pedine accavallate, «+N»), barra su una riga, gara affiancata in orizzontale, pulsanti d'avvio e «Salva» fissi in basso, campi a 16 px, niente zoom da doppio tocco |
 | Gara rapida | fatto | |
 | Pubblicazione su GitHub Pages | fatto | https://albisiot.github.io/corsa-dei-babbi/ a ogni push su `main` |
 | Build a file singolo | fatto | `npm run build:single` |
@@ -91,6 +92,12 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
   *Ricomincia*; Zia Razzo (creata nell'editor) in mano a un umano: scelta «Raddoppia il dado: 6 →
   12» a schermo, poi turno saltato per l'inciampo; layout a 375, 800 e 1000 px; partita salvata
   identica prima e dopo; nessun errore in console.
+- iPhone (misure emulate nel browser dell'app, non Safari reale): pista intera visibile insieme al
+  pannello delle scelte a 375×667, 375×548 (iPhone SE con le barre di Safari), 390×664, 667×375,
+  667×325, 844×340; nessuno sbordo laterale in nessuna schermata; campi di testo a 16 px; pulsanti
+  «Inizia il campionato», «Via alla gara!», «Prova la gara» e «Salva» sempre visibili; sandbox con 6
+  Babbi sulla Sagra (caselle speciali, «+2» per le pedine in più, strumenti richiudibili); computer
+  (1280×800) e tablet (768×1024) invariati; nessun errore in console.
 
 ## Prossimi passi suggeriti
 

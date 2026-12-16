@@ -15,7 +15,7 @@ import type { Command, GameState, Player } from '../engine';
 import { BOT_DELAY } from '../persistence/storage';
 import type { BotSpeed, Settings } from '../persistence/storage';
 import { Board } from './Board';
-import { BabboCard, Die, PlayerTag, Segmented, Token } from './common';
+import { BabboCard, Die, PauseButton, PlayerTag, Segmented, Token } from './common';
 import { BabboFace } from './Sprite';
 
 export type Dispatch = (cmd: Command) => void;
@@ -87,7 +87,7 @@ export function GameScreen({
         <button type="button" className="ghost light" onClick={onExit}>
           ← Menu
         </button>
-        <strong className="brand">Corsa dei Babbi</strong>
+        <strong className="brand hide-narrow">Corsa dei Babbi</strong>
         <span className="phase">{phaseLabel[game.phase]}</span>
         <div className="topbar-tools">
           <Segmented
@@ -102,9 +102,7 @@ export function GameScreen({
               { value: 'istantaneo', label: 'Subito' },
             ]}
           />
-          <button type="button" className="ghost light" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
-            {paused ? '▶ Riprendi CPU' : '❚❚ Pausa CPU'}
-          </button>
+          <PauseButton paused={paused} onToggle={() => setPaused((p) => !p)} />
         </div>
       </header>
       {error ? (

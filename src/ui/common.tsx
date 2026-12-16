@@ -79,6 +79,20 @@ export function Die({ face, size = 56, rollKey }: { face: number | null; size?: 
   );
 }
 
+/** Pausa delle CPU: su telefono resta solo l'icona, per tenere la barra su una riga. */
+export function PauseButton({ paused, onToggle }: { paused: boolean; onToggle: () => void }) {
+  const label = paused ? 'Riprendi CPU' : 'Pausa CPU';
+  return (
+    <button type="button" className="ghost light pause" onClick={onToggle} aria-pressed={paused} aria-label={label} title={label}>
+      <span aria-hidden="true">{paused ? '▶' : '❚❚'}</span>
+      <span className="hide-narrow" aria-hidden="true">
+        {' '}
+        {label}
+      </span>
+    </button>
+  );
+}
+
 export function PlayerTag({ player, cpuMark = true }: { player: Player; cpuMark?: boolean }) {
   return (
     <span className="ptag">
@@ -97,19 +111,22 @@ export function Token({
   size,
   active,
   moved,
+  z,
 }: {
   racer: RaceRacer;
   player: Player;
   size: number;
   active?: boolean;
   moved?: boolean;
+  /** Ordine di sovrapposizione quando le pedine si accavallano. */
+  z?: number;
 }) {
   const b = getBabbo(racer.babboId);
   const status = racer.tripped ? ', inciampato' : '';
   return (
     <span
       className={`token${active ? ' active' : ''}${moved ? ' moved' : ''}${racer.tripped ? ' tripped' : ''}`}
-      style={{ ['--pc' as string]: player.color, width: size, height: size }}
+      style={{ ['--pc' as string]: player.color, width: size, height: size, zIndex: z }}
       title={`${b.name} di ${player.name}${status}`}
     >
       <BabboFace babboId={racer.babboId} size={size - 6} title={`${b.name} di ${player.name}${status}`} />

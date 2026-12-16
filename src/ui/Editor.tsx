@@ -454,10 +454,8 @@ function EditForm({
                   )
                 ) : null}
               </div>
-              <p className="hint">
-                Le partite già iniziate tengono la versione del Babbo che avevano all'inizio.
-              </p>
             </div>
+            <p className="hint on-grass editor-note">Le partite già iniziate tengono la versione del Babbo che avevano all'inizio.</p>
           </div>
         </div>
       </div>

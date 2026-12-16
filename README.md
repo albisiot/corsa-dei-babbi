@@ -29,6 +29,8 @@ il telecomando e chi guadagna punti senza salire sul podio.
 - **Da 2 a 20 giocatori**: oltre i 5 Babbi in gara i posti a premio crescono (fino a 6).
 - **Salvataggio automatico** nel browser: dopo un refresh la partita riprende dal punto esatto.
 - Interfaccia in italiano, adatta a telefono, tablet e desktop; tema chiaro o scuro secondo il sistema.
+  Su telefono la pista intera sta nello schermo insieme alle scelte, anche in orizzontale (pista a
+  sinistra, scelte a destra), senza zoom né scorrimento di lato.
 
 ## Requisiti
 

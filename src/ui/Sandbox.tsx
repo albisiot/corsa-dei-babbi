@@ -24,7 +24,7 @@ import type { Command, CustomBabboDef, GameState, SandboxPlayer, SandboxRacer, S
 import { loadSandboxSetup, saveSandboxSetup } from '../persistence/sandbox';
 import { BOT_DELAY, randomSeed } from '../persistence/storage';
 import type { BotSpeed, Settings } from '../persistence/storage';
-import { PlayerTag, Segmented } from './common';
+import { PauseButton, PlayerTag, Segmented } from './common';
 import { Race } from './GameScreen';
 import { BabboFace } from './Sprite';
 
@@ -48,6 +48,8 @@ export function Sandbox({
   const [past, setPast] = useState<GameState[]>([]);
   const [paused, setPaused] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // Su telefono gli strumenti stanno chiusi in una riga, per lasciare spazio alla pista.
+  const [toolsOpen, setToolsOpen] = useState(false);
 
   const setSetup = (next: SandboxSetup) => {
     setSetupState(next);
@@ -133,7 +135,7 @@ export function Sandbox({
     setGame(prev);
     // Altrimenti una CPU rigiocherebbe subito la mossa appena annullata.
     setPaused(true);
-    setMessage('Mossa annullata. Le CPU sono in pausa: premi «Riprendi CPU» per continuare.');
+    setMessage('Mossa annullata. Le CPU sono in pausa: premi ▶ (Riprendi CPU) per continuare.');
   };
 
   const download = () => {
@@ -178,9 +180,7 @@ export function Sandbox({
               { value: 'istantaneo', label: 'Subito' },
             ]}
           />
-          <button type="button" className="ghost light" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
-            {paused ? '▶ Riprendi CPU' : '❚❚ Pausa CPU'}
-          </button>
+          <PauseButton paused={paused} onToggle={() => setPaused((p) => !p)} />
         </div>
       </header>
       {message ? (
@@ -188,25 +188,33 @@ export function Sandbox({
           {message}
         </p>
       ) : null}
-      <section className="sb-tools" aria-label="Strumenti della sandbox">
+      <section className={`sb-tools${toolsOpen ? ' open' : ''}`} aria-label="Strumenti della sandbox">
         <div className="sb-buttons">
+          <button type="button" className="sb-toggle" onClick={() => setToolsOpen((o) => !o)} aria-expanded={toolsOpen} aria-controls="sb-more-tools">
+            Strumenti {toolsOpen ? '▴' : '▾'}
+            {queue.length ? (
+              <b className="sb-badge" aria-label={`${queue.length} dadi imposti in coda`}>
+                {queue.length}
+              </b>
+            ) : null}
+          </button>
           <button type="button" disabled={!racing} onClick={() => commit(autoPlay(game, 'turn'))} title="La CPU gioca il turno in corso al posto di chiunque">
             Gioca il turno
           </button>
-          <button type="button" disabled={!racing} onClick={() => commit(autoPlay(game, 'race'))} title="Le CPU giocano al posto di tutti fino all'arrivo">
+          <button type="button" className="sb-more" disabled={!racing} onClick={() => commit(autoPlay(game, 'race'))} title="Le CPU giocano al posto di tutti fino all'arrivo">
             Fino all'arrivo
           </button>
           <button type="button" disabled={past.length === 0} onClick={undo}>
             ↶ Annulla
           </button>
-          <button type="button" onClick={start} title="Stesse impostazioni, stesso seme, stessi dadi">
+          <button type="button" className="sb-more" onClick={start} title="Stesse impostazioni, stesso seme, stessi dadi">
             ↻ Ricomincia
           </button>
-          <button type="button" onClick={download}>
+          <button type="button" className="sb-more" onClick={download}>
             Esporta
           </button>
         </div>
-        <div className="sb-dice">
+        <div className="sb-dice sb-more" id="sb-more-tools">
           <span className="label">Prossimi dadi</span>
           <span className="sb-queue" aria-live="polite">
             {queue.length ? (
@@ -510,10 +518,13 @@ function SandboxSetupView({
                 ))}
               </ul>
             ) : null}
-            <button type="button" className="primary big" disabled={errors.length > 0} onClick={onStart}>
-              Prova la gara
-            </button>
           </section>
+        </div>
+        <div className="sticky-action go-bar">
+          <button type="button" className="primary big" disabled={errors.length > 0} onClick={onStart}>
+            Prova la gara
+          </button>
+          {errors.length ? <p className="go-hint">{errors[0]}</p> : null}
         </div>
       </div>
     </main>

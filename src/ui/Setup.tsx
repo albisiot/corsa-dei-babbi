@@ -297,15 +297,13 @@ export function Setup({
                 ))}
               </ul>
             ) : null}
-            <button
-              type="button"
-              className="primary big"
-              disabled={errors.length > 0}
-              onClick={start}
-            >
-              {quick ? 'Via alla gara!' : 'Inizia il campionato'}
-            </button>
           </section>
+        </div>
+        <div className="sticky-action go-bar">
+          <button type="button" className="primary big" disabled={errors.length > 0} onClick={start}>
+            {quick ? 'Via alla gara!' : 'Inizia il campionato'}
+          </button>
+          {errors.length ? <p className="go-hint">{errors[0]}</p> : null}
         </div>
       </div>
     </main>
