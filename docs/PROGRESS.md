@@ -29,6 +29,7 @@ simulatore nell'interfaccia e il multiplayer remoto (P2).
 | Build a file singolo | fatto | `npm run build:single` |
 | Sandbox nell'interfaccia | da fare | il motore supporta già dadi imposti (`forcedDice`) |
 | Editor di Babbi con poteri a regole, import/export JSON | fatto | `src/engine/custom.ts`, `src/ui/Editor.tsx` |
+| Blocchi in più: seconda condizione, caselle speciali, dado in più, «non arretra», punti tolti/rubati | fatto | `src/engine/custom.ts`, `src/engine/race.ts` |
 | Editor di piste | da fare | `registerTrack` e `validateTrack` già pronti |
 | Simulatore nell'interfaccia (Web Worker, CSV/JSON) | da fare | oggi esiste come test (`npm run simulate`) |
 | Test end-to-end nel browser (Playwright) | da fare | verifiche manuali eseguite, vedi sotto |
@@ -37,7 +38,7 @@ simulatore nell'interfaccia e il multiplayer remoto (P2).
 
 ## Test automatici
 
-`npm test`: 137 test in 6 file, tutti verdi.
+`npm test`: 145 test in 6 file, tutti verdi.
 
 - `src/engine/rules.test.ts`: punteggi e posti a premio, ordini del draft, mazzo a 20 giocatori,
   validazione della configurazione e delle piste, movimenti, caselle, sorpassi, fine gara, pareggi,

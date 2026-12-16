@@ -146,12 +146,30 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
   Valigione non può essere scambiato all'indietro da altri.
 - **«Quando dovrebbe inciampare»**: annulla l'inciampo e applica l'effetto alternativo (anche
   nessuno). Un Babbo già inciampato resta inciampato.
+- **«Quando altri o una casella lo farebbero arretrare»**: vale per spostamenti all'indietro,
+  teletrasporti più indietro e scambi che lo mandano indietro, causati da altri Babbi o da una fila
+  alla cassa; i propri poteri non contano (come per il Valigione, che viene controllato prima).
+  L'arretramento è annullato e si applica l'effetto alternativo. Se l'effetto ha come bersaglio
+  «chi lo fa arretrare» e la causa è una casella, non succede nient'altro.
+- **Seconda condizione**: deve valere insieme alla prima; non è ammessa con «sempre», uguale alla
+  prima o non adatta al momento scelto.
+- **Condizioni sulle caselle**: guardano la casella in cui si trova il Babbo in quel momento. Nelle
+  reazioni «si ferma su una casella» guardano la casella d'arrivo prima della freccia, e l'effetto
+  si applica anche se la freccia lo ha già spostato.
+- **Punti tolti e rubati**: «perde punti» colpisce una volta ciascun giocatore coinvolto (mai il
+  proprio, anche se ha più Babbi tra i bersagli). «Ruba punti» dà al proprio giocatore solo i punti
+  che l'altro aveva davvero: i totali non scendono mai sotto zero.
+- **Dado in più**: si tira quando il Babbo si muove col dado, dopo eventuali ritiri e modifiche, e
+  si somma al tiro come il secondo tiro del Golfista. «Il dado vale almeno N» riguarda solo il primo
+  dado; il raddoppio dei passi vale sul totale. Più regole che lo chiedono nello stesso movimento
+  tirano un solo dado; quando il tiro è sostituito da un altro movimento non vale.
 - **Copione**: copia anche i poteri personalizzati; i limiti d'uso restano legati a chi li usa.
 - **Partite salvate**: la configurazione della partita contiene una copia dei Babbi personalizzati,
   così la partita resta giocabile e riproducibile anche se la libreria cambia.
 - **CPU**: valutano ogni regola con una stima in caselle (avanzare un avversario vale negativo,
-  un inciampo circa 3,5 caselle, un punto circa 3) e usano la forza 1–10 indicata nell'editor per
-  il draft.
+  un inciampo circa 3,5 caselle, un punto circa 3, un punto rubato circa 6 perché sposta due
+  totali) e usano la forza 1–10 indicata nell'editor per il draft. Per togliere o rubare punti
+  contano solo quelli che l'avversario ha: non sprecano il turno contro chi non ne ha.
 
 ## 4. Gara, punti e partita
 

@@ -76,7 +76,7 @@ function chooseOption(state: GameState): string {
           if (!rule) continue;
           const targets = ruleTargets(state, r, rule, {});
           const v =
-            rule.who === 'chosen' ? Math.max(0, ...targets.map((t) => ruleValue(r, rule, [t]))) : ruleValue(r, rule, targets);
+            rule.who === 'chosen' ? Math.max(0, ...targets.map((t) => ruleValue(r, rule, [t], state))) : ruleValue(r, rule, targets, state);
           if (v > bestValue) {
             bestValue = v;
             best = id;
@@ -130,7 +130,7 @@ function chooseCustom(state: GameState, r: RaceRacer, ruleIndex: number, ids: st
     let best = targetIds[0];
     let bestValue = -Infinity;
     for (const id of targetIds) {
-      const v = ruleValue(r, rule, [getRacer(state, id.slice(7))]);
+      const v = ruleValue(r, rule, [getRacer(state, id.slice(7))], state);
       if (v > bestValue) {
         bestValue = v;
         best = id;
@@ -138,7 +138,7 @@ function chooseCustom(state: GameState, r: RaceRacer, ruleIndex: number, ids: st
     }
     return bestValue <= 0 && ids.includes('skip') ? 'skip' : best;
   }
-  if (ids.includes('use')) return ruleValue(r, rule, ruleTargets(state, r, rule, { face })) > 0 ? 'use' : 'skip';
+  if (ids.includes('use')) return ruleValue(r, rule, ruleTargets(state, r, rule, { face }), state) > 0 ? 'use' : 'skip';
   return fallback;
 }
 

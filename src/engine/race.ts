@@ -24,6 +24,7 @@ import {
   consumeRule,
   customOf,
   customRaceStart,
+  customWouldGoBack,
   customWouldTrip,
   describeRule,
   needsTargets,
@@ -34,6 +35,7 @@ import {
 import {
   activeRacers,
   addPoints,
+  drawDie,
   getPlayer,
   getRacer,
   has,
@@ -393,8 +395,7 @@ function stepTurn(state: GameState, turn: TurnState): void {
 
 /** Dado del movimento: usa i dadi imposti (test/sandbox) se presenti. */
 function mainDie(state: GameState): number {
-  if (state.forcedDice && state.forcedDice.length > 0) return state.forcedDice.shift() as number;
-  return rollDie(state);
+  return drawDie(state);
 }
 
 function doRoll(state: GameState, r: RaceRacer, turn: TurnState, again: boolean): void {
@@ -505,6 +506,8 @@ function askCustom(state: GameState, r: RaceRacer, ruleIndex: number, title: str
 
 function targetOptions(state: GameState, rule: CustomRule, targets: RaceRacer[]): DecisionOption[] {
   const verb: Record<string, string> = {
+    losePoints: 'Togli punti a',
+    steal: 'Ruba punti a',
     move: (rule.amount ?? 0) > 0 ? 'Fai avanzare' : 'Fai arretrare',
     trip: 'Fai inciampare',
     warpToMe: 'Chiama sulla tua casella',
@@ -640,6 +643,10 @@ function applyEffect(state: GameState, e: Effect): Effect[] {
         log(state, 'ability', `${racerLabel(state, r)} non si sposta indietro: bagaglio pesante.`, { racerId: r.id, abilityId: 'valigione' });
         return [];
       }
+      if (e.delta < 0) {
+        const instead = customWouldGoBack(state, r, e.src);
+        if (instead) return instead;
+      }
       return doMove(state, r, r.pos + e.delta, e.src, e.main === true);
     }
     case 'warp': {
@@ -650,6 +657,10 @@ function applyEffect(state: GameState, e: Effect): Effect[] {
       if (e.to < r.pos && has(r, 'valigione') && e.src.racerId !== r.id) {
         log(state, 'ability', `${racerLabel(state, r)} non si sposta indietro: bagaglio pesante.`, { racerId: r.id, abilityId: 'valigione' });
         return [];
+      }
+      if (e.to < r.pos) {
+        const instead = customWouldGoBack(state, r, e.src);
+        if (instead) return instead;
       }
       const track = getTrack(race(state).trackId);
       const from = r.pos;
@@ -715,6 +726,8 @@ function applyEffect(state: GameState, e: Effect): Effect[] {
         log(state, 'ability', `${racerLabel(state, back)} non si sposta indietro: bagaglio pesante.`, { racerId: back.id, abilityId: 'valigione' });
         return [];
       }
+      const insteadBack = customWouldGoBack(state, back, e.src);
+      if (insteadBack) return insteadBack;
       const pa = a.pos;
       a.pos = b.pos;
       b.pos = pa;
@@ -723,6 +736,23 @@ function applyEffect(state: GameState, e: Effect): Effect[] {
         abilityId: e.src.abilityId,
       });
       return [...arrivalTriggers(state, a, e.src), ...arrivalTriggers(state, b, e.src)];
+    }
+    case 'steal': {
+      if (e.from === e.to) return [];
+      const reason = srcText(state, e.src);
+      const taken = -addPoints(state, e.from, -e.amount, reason, 'bonus', e.racerId);
+      const thief = getPlayer(state, e.to).name;
+      const victim = getPlayer(state, e.from).name;
+      if (taken <= 0) {
+        log(state, 'points', `${thief} non ruba nulla a ${victim}: non ha punti (${reason}).`, { racerId: e.racerId, abilityId: e.src.abilityId });
+        return [];
+      }
+      addPoints(state, e.to, taken, reason, 'bonus', e.racerId);
+      log(state, 'points', `${thief} ruba ${taken} ${taken === 1 ? 'punto' : 'punti'} a ${victim} (${reason}).`, {
+        racerId: e.racerId,
+        abilityId: e.src.abilityId,
+      });
+      return [];
     }
     case 'extra': {
       const r = getRacer(state, e.racerId);

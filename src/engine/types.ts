@@ -297,7 +297,8 @@ export type CustomTrigger =
   | 'passed'
   | 'otherFinishes'
   | 'turnEnd'
-  | 'wouldTrip';
+  | 'wouldTrip'
+  | 'wouldGoBack';
 
 /** Condizione, valutata dal punto di vista del Babbo che ha il potere. */
 export type CustomCondition =
@@ -315,7 +316,13 @@ export type CustomCondition =
   | 'faceAtLeast'
   | 'otherAhead'
   | 'otherBehind'
-  | 'otherSameCell';
+  | 'otherSameCell'
+  | 'cellSpecial'
+  | 'cellPlain'
+  | 'cellStar'
+  | 'cellTrip'
+  | 'cellForward'
+  | 'cellBack';
 
 /** Chi subisce l'effetto. */
 export type CustomTarget =
@@ -340,8 +347,11 @@ export type CustomEffect =
   | 'warpToTarget'
   | 'swap'
   | 'extraTurn'
+  | 'losePoints'
+  | 'steal'
   | 'steps'
   | 'minDie'
+  | 'extraDie'
   | 'double'
   | 'reroll'
   | 'flip'
@@ -352,6 +362,9 @@ export interface CustomRule {
   when: CustomTrigger;
   cond: CustomCondition;
   condValue?: number;
+  /** Seconda condizione, che deve valere insieme alla prima. */
+  cond2?: CustomCondition;
+  cond2Value?: number;
   who: CustomTarget;
   /** Caselle per "davanti/dietro entro N". */
   range?: number;

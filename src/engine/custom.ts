@@ -3,8 +3,8 @@
 // la descrizione automatica in italiano e gli agganci usati da abilities.ts e race.ts.
 import type { Effect, Src } from './abilities';
 import { customDefOf, isBuiltInBabbo, setGameBabbi } from './babbi';
-import { abilityOf, activeRacers, isActive, log, priorityOrder, race, racerLabel } from './core';
-import { getTrack } from './tracks';
+import { abilityOf, activeRacers, isActive, log, playerTotal, priorityOrder, race, racerLabel } from './core';
+import { cellAt, getTrack } from './tracks';
 import type {
   BabboLook,
   Category,
@@ -21,7 +21,7 @@ import type {
 
 // ---------- Vocabolario ----------
 
-export type TriggerKind = 'setup' | 'reaction' | 'ownTurn' | 'substitute' | 'dice' | 'modifier' | 'trip';
+export type TriggerKind = 'setup' | 'reaction' | 'ownTurn' | 'substitute' | 'dice' | 'modifier' | 'prevent';
 
 export interface TriggerInfo {
   id: CustomTrigger;
@@ -51,7 +51,15 @@ export const TRIGGERS: TriggerInfo[] = [
   { id: 'passed', label: 'Quando un altro Babbo lo sorpassa', kind: 'reaction', other: true, otherName: 'chi lo sorpassa', face: false },
   { id: 'otherFinishes', label: 'Quando un altro Babbo taglia il traguardo', kind: 'reaction', other: false, face: false },
   { id: 'turnEnd', label: 'Alla fine del suo turno', kind: 'ownTurn', other: false, face: false },
-  { id: 'wouldTrip', label: 'Quando dovrebbe inciampare', kind: 'trip', other: true, otherName: 'chi lo fa inciampare', face: false },
+  { id: 'wouldTrip', label: 'Quando dovrebbe inciampare', kind: 'prevent', other: true, otherName: 'chi lo fa inciampare', face: false },
+  {
+    id: 'wouldGoBack',
+    label: 'Quando altri o una casella lo farebbero arretrare',
+    kind: 'prevent',
+    other: true,
+    otherName: 'chi lo fa arretrare',
+    face: false,
+  },
 ];
 
 const TRIGGER_BY_ID = new Map(TRIGGERS.map((t) => [t.id, t]));
@@ -93,6 +101,12 @@ export const CONDITIONS: ConditionInfo[] = [
   { id: 'otherAhead', label: 'se quel Babbo è davanti a lui', needs: 'other' },
   { id: 'otherBehind', label: 'se quel Babbo è dietro di lui', needs: 'other' },
   { id: 'otherSameCell', label: 'se quel Babbo è sulla sua casella', needs: 'other' },
+  { id: 'cellSpecial', label: 'se è su una casella speciale' },
+  { id: 'cellPlain', label: 'se è su una casella normale' },
+  { id: 'cellStar', label: 'se è su una bancarella dei premi' },
+  { id: 'cellTrip', label: 'se è su una pozzanghera' },
+  { id: 'cellForward', label: 'se è su una scorciatoia' },
+  { id: 'cellBack', label: 'se è su una fila alla cassa' },
 ];
 
 const CONDITION_BY_ID = new Map(CONDITIONS.map((c) => [c.id, c]));
@@ -135,9 +149,12 @@ export const EFFECTS: EffectInfo[] = [
   { id: 'warpToTarget', label: 'lui si teletrasporta dove si trova il bersaglio' },
   { id: 'swap', label: 'scambia posizione con il bersaglio' },
   { id: 'extraTurn', label: 'gioca un turno extra' },
+  { id: 'losePoints', label: 'il giocatore del bersaglio perde punti', amount: { min: 1, max: 3, def: 1 } },
+  { id: 'steal', label: 'ruba punti al giocatore del bersaglio', amount: { min: 1, max: 3, def: 1 } },
   { id: 'steps', label: 'passi in più o in meno', amount: { min: -4, max: 4, def: 1, noZero: true } },
   { id: 'minDie', label: 'il dado vale almeno N', amount: { min: 2, max: 6, def: 3 } },
   { id: 'double', label: 'passi raddoppiati' },
+  { id: 'extraDie', label: 'tira un altro dado e somma i passi' },
   { id: 'reroll', label: 'può ritirare il dado' },
   { id: 'flip', label: 'può capovolgere il dado (7 meno il tiro)' },
   { id: 'setFace', label: 'può trasformare il dado in N', amount: { min: 1, max: 6, def: 6 } },
@@ -155,7 +172,7 @@ export const MAX_RULES = 3;
 
 // ---------- Combinazioni ammesse ----------
 
-const REACTION_EFFECTS: CustomEffect[] = ['move', 'trip', 'points', 'warpToMe', 'warpToTarget', 'swap', 'extraTurn'];
+const REACTION_EFFECTS: CustomEffect[] = ['move', 'trip', 'points', 'losePoints', 'steal', 'warpToMe', 'warpToTarget', 'swap', 'extraTurn'];
 
 export function allowedConditions(when: CustomTrigger): CustomCondition[] {
   const t = triggerInfo(when);
@@ -169,13 +186,13 @@ export function allowedEffects(when: CustomTrigger): CustomEffect[] {
     case 'setup':
       return ['move', 'trip', 'points'];
     case 'substitute':
-      return ['move', 'trip', 'points', 'warpToMe', 'warpToTarget', 'swap'];
+      return ['move', 'trip', 'points', 'losePoints', 'steal', 'warpToMe', 'warpToTarget', 'swap'];
     case 'dice':
       return ['reroll', 'flip', 'setFace'];
     case 'modifier':
-      return when === 'ownMove' ? ['steps', 'minDie', 'double'] : ['steps'];
-    case 'trip':
-      return ['none', 'move', 'trip', 'points', 'warpToMe', 'warpToTarget', 'swap'];
+      return when === 'ownMove' ? ['steps', 'minDie', 'double', 'extraDie'] : ['steps'];
+    case 'prevent':
+      return ['none', 'move', 'trip', 'points', 'losePoints', 'steal', 'warpToMe', 'warpToTarget', 'swap'];
     default:
       return REACTION_EFFECTS;
   }
@@ -184,7 +201,7 @@ export function allowedEffects(when: CustomTrigger): CustomEffect[] {
 export function allowedTargets(when: CustomTrigger, effect: CustomEffect): CustomTarget[] {
   const t = triggerInfo(when);
   if (when === 'othersMove') return ['trigger'];
-  if (['points', 'extraTurn', 'steps', 'minDie', 'double', 'reroll', 'flip', 'setFace', 'none'].includes(effect)) return ['self'];
+  if (['points', 'extraTurn', 'steps', 'minDie', 'double', 'extraDie', 'reroll', 'flip', 'setFace', 'none'].includes(effect)) return ['self'];
   if (t.kind === 'setup') return effect === 'trip' ? ['self', 'allOthers'] : ['self'];
   const canChoose = t.kind === 'ownTurn' || t.kind === 'substitute';
   const all: CustomTarget[] = [
@@ -203,7 +220,8 @@ export function allowedTargets(when: CustomTrigger, effect: CustomEffect): Custo
   return all.filter((w) => {
     if (w === 'trigger' && !t.other) return false;
     if (w === 'chosen' && !canChoose) return false;
-    if (effect === 'warpToTarget' || effect === 'swap') return w !== 'self' && TARGET_BY_ID.get(w)?.single === true;
+    if (effect === 'warpToTarget' || effect === 'swap' || effect === 'steal') return w !== 'self' && TARGET_BY_ID.get(w)?.single === true;
+    if (effect === 'losePoints') return w !== 'self';
     if (effect === 'warpToMe') return w !== 'self' && w !== 'sameCell';
     return true;
   });
@@ -241,6 +259,12 @@ export function normalizeRule(input: Partial<CustomRule>): CustomRule {
   const rule: CustomRule = { when, cond, who, effect, limit: 'always' };
   const cv = CONDITION_BY_ID.get(cond)?.value;
   if (cv) rule.condValue = clampSpec(input.condValue, cv);
+  const cond2 = input.cond2;
+  if (cond !== 'always' && cond2 && cond2 !== 'always' && cond2 !== cond && conds.includes(cond2)) {
+    rule.cond2 = cond2;
+    const cv2 = CONDITION_BY_ID.get(cond2)?.value;
+    if (cv2) rule.cond2Value = clampSpec(input.cond2Value, cv2);
+  }
   const rs = TARGET_BY_ID.get(who)?.range;
   if (rs) rule.range = clampSpec(input.range, rs);
   const as = amountSpec(rule);
@@ -258,7 +282,7 @@ export function normalizeRule(input: Partial<CustomRule>): CustomRule {
 }
 
 function sameRule(a: CustomRule, b: CustomRule): boolean {
-  const keys: (keyof CustomRule)[] = ['when', 'cond', 'condValue', 'who', 'range', 'effect', 'amount', 'limit', 'limitCount'];
+  const keys: (keyof CustomRule)[] = ['when', 'cond', 'condValue', 'cond2', 'cond2Value', 'who', 'range', 'effect', 'amount', 'limit', 'limitCount'];
   return keys.every((k) => a[k] === b[k]) && !!a.optional === !!b.optional;
 }
 
@@ -333,19 +357,33 @@ function targetText(rule: CustomRule): string {
   return label.replace('N caselle', `${rule.range ?? 3} ${rule.range === 1 ? 'casella' : 'caselle'}`);
 }
 
-function condText(rule: CustomRule): string {
-  const c = CONDITION_BY_ID.get(rule.cond);
-  if (!c || rule.cond === 'always') return '';
-  const t = triggerInfo(rule.when);
+function oneCondText(when: CustomTrigger, cond: CustomCondition | undefined, value: number | undefined): string {
+  const c = cond ? CONDITION_BY_ID.get(cond) : undefined;
+  if (!c || cond === 'always') return '';
+  const t = triggerInfo(when);
   let s = c.label;
-  if (rule.cond === 'groupAtLeast') {
-    const n = rule.condValue ?? 2;
+  if (cond === 'groupAtLeast') {
+    const n = value ?? 2;
     s = n === 1 ? 'se sulla sua casella c’è almeno un altro Babbo' : `se sulla sua casella ci sono almeno ${n} altri Babbi`;
   } else {
-    s = s.replace('N', String(rule.condValue ?? ''));
+    s = s.replace('N', String(value ?? ''));
   }
   if (c.needs === 'other' && t.otherName) s = s.replace('quel Babbo', t.otherName);
   return s;
+}
+
+function condText(rule: CustomRule): string {
+  const first = oneCondText(rule.when, rule.cond, rule.condValue);
+  const second = oneCondText(rule.when, rule.cond2, rule.cond2Value).replace(/^se /, '');
+  return second ? `${first} e ${second}` : first;
+}
+
+/** "di" + articolo: "del Babbo più avanti", "degli altri Babbi", "di chi lo sorpassa". */
+function di(subj: string): string {
+  const m = /^(il|lo|la|i|gli|le) (.*)$/.exec(subj);
+  if (!m) return `di ${subj}`;
+  const art: Record<string, string> = { il: 'del', lo: 'dello', la: 'della', i: 'dei', gli: 'degli', le: 'delle' };
+  return `${art[m[1]]} ${m[2]}`;
 }
 
 function mainClause(rule: CustomRule): string {
@@ -370,12 +408,20 @@ function mainClause(rule: CustomRule): string {
       return `${(rule.amount ?? 0) > 0 ? 'guadagna' : 'perde'} ${n} ${n === 1 ? 'punto' : 'punti'}`;
     case 'extraTurn':
       return 'gioca un turno extra';
+    case 'losePoints': {
+      const pts = `${n} ${n === 1 ? 'punto' : 'punti'}`;
+      return plural ? `i giocatori ${di(subj)} perdono ${pts}` : `il giocatore ${di(subj)} perde ${pts}`;
+    }
+    case 'steal':
+      return `ruba ${n} ${n === 1 ? 'punto' : 'punti'} al giocatore ${di(subj)}`;
     case 'steps':
       return withSubj(`fa ${nPassi(n)} ${(rule.amount ?? 0) > 0 ? 'in più' : 'in meno'}`);
     case 'minDie':
       return `il dado gli vale almeno ${rule.amount ?? 3}`;
     case 'double':
       return 'i suoi passi raddoppiano';
+    case 'extraDie':
+      return 'tira un altro dado e aggiunge il risultato ai passi';
     case 'reroll':
       return 'può ritirare il dado e tenere il nuovo risultato';
     case 'flip':
@@ -402,8 +448,9 @@ export function describeRule(input: CustomRule): string {
   const cond = condText(rule);
   const head = cond ? `${t.label}, ${cond}` : t.label;
   const main = mainClause(rule);
-  if (rule.when === 'wouldTrip') {
-    return `${head}, non inciampa${main ? `: invece ${main}` : ''}.${limitText(rule)}`;
+  if (rule.when === 'wouldTrip' || rule.when === 'wouldGoBack') {
+    const verb = rule.when === 'wouldTrip' ? 'non inciampa' : 'non arretra';
+    return `${head}, ${verb}${main ? `: invece ${main}` : ''}.${limitText(rule)}`;
   }
   const maybe = rule.optional && t.kind !== 'dice' ? 'se vuole, ' : '';
   const sep = rule.when === 'raceStart' && !cond ? ' ' : ', ';
@@ -447,11 +494,16 @@ function ruleKey(def: CustomBabboDef, i: number): string {
 }
 
 function condOk(state: GameState, owner: RaceRacer, rule: CustomRule, ctx: RuleCtx): boolean {
+  if (!oneCondOk(state, owner, rule.cond, rule.condValue ?? 0, ctx)) return false;
+  return !rule.cond2 || oneCondOk(state, owner, rule.cond2, rule.cond2Value ?? 0, ctx);
+}
+
+function oneCondOk(state: GameState, owner: RaceRacer, cond: CustomCondition, v: number, ctx: RuleCtx): boolean {
   const others = activeRacers(state).filter((o) => o.id !== owner.id);
   const track = getTrack(race(state).trackId);
   const face = ctx.face ?? null;
-  const v = rule.condValue ?? 0;
-  switch (rule.cond) {
+  const cell = cellAt(track, owner.pos);
+  switch (cond) {
     case 'always':
       return true;
     case 'isLast':
@@ -482,6 +534,18 @@ function condOk(state: GameState, owner: RaceRacer, rule: CustomRule, ctx: RuleC
       return !!ctx.other && ctx.other.pos < owner.pos;
     case 'otherSameCell':
       return !!ctx.other && owner.pos > 0 && ctx.other.pos === owner.pos;
+    case 'cellSpecial':
+      return cell.kind !== 'normal';
+    case 'cellPlain':
+      return cell.kind === 'normal';
+    case 'cellStar':
+      return cell.kind === 'star';
+    case 'cellTrip':
+      return cell.kind === 'trip';
+    case 'cellForward':
+      return cell.kind === 'arrow' && (cell.value ?? 0) > 0;
+    case 'cellBack':
+      return cell.kind === 'arrow' && (cell.value ?? 0) < 0;
   }
 }
 
@@ -549,7 +613,7 @@ export function ruleTargets(state: GameState, owner: RaceRacer, rule: CustomRule
 
 /** Effetti che hanno bisogno di almeno un bersaglio per avere senso. */
 export function needsTargets(rule: CustomRule): boolean {
-  return ['move', 'trip', 'warpToMe', 'warpToTarget', 'swap'].includes(rule.effect) && rule.who !== 'self';
+  return ['move', 'trip', 'warpToMe', 'warpToTarget', 'swap', 'losePoints', 'steal'].includes(rule.effect) && rule.who !== 'self';
 }
 
 export function customSrc(owner: RaceRacer, def: CustomBabboDef): Src {
@@ -588,6 +652,15 @@ export function ruleEffects(
       return targets.length ? [{ t: 'swap', a: owner.id, b: targets[0].id, src }] : [];
     case 'extraTurn':
       return [{ t: 'extra', racerId: owner.id, src }];
+    case 'losePoints': {
+      // Una volta per giocatore colpito, mai il proprio.
+      const players = [...new Set(targets.map((t) => t.ownerId))].filter((p) => p !== owner.ownerId);
+      return players.map((p) => ({ t: 'points', playerId: p, delta: -(rule.amount ?? 1), racerId: owner.id, src, ifRacerAt: opts.pointsIf }) as Effect);
+    }
+    case 'steal':
+      return targets.length && targets[0].ownerId !== owner.ownerId
+        ? [{ t: 'steal', from: targets[0].ownerId, to: owner.ownerId, amount: rule.amount ?? 1, racerId: owner.id, src }]
+        : [];
     default:
       return [];
   }
@@ -630,9 +703,16 @@ function autoRules(
     if (needsTargets(rule) && targets.length === 0) return;
     if (!firstInChain(state, owner, def, i, ctx.other)) return;
     consumeRule(state, owner, def, i, rule);
-    out.push(...ruleEffects(owner, def, rule, targets, opts));
+    // Una condizione sulla casella guarda la casella d'arrivo: l'effetto vale anche se una
+    // freccia ha già spostato il Babbo (altrimenti «si ferma su una scorciatoia» non varrebbe mai).
+    const ruleOpts = hasCellCondition(rule) ? { ...opts, snapshot: false, pointsIf: undefined } : opts;
+    out.push(...ruleEffects(owner, def, rule, targets, ruleOpts));
   });
   return out;
+}
+
+function hasCellCondition(rule: CustomRule): boolean {
+  return [rule.cond, rule.cond2].some((c) => c !== undefined && c.startsWith('cell'));
 }
 
 // ---------- Agganci per abilities.ts ----------
@@ -673,11 +753,13 @@ export interface CustomMods {
   steps: { abilityId: string; racerId: string; delta: number; text: string }[];
   minDie: { abilityId: string; racerId: string; value: number } | null;
   double: { abilityId: string; racerId: string } | null;
+  /** Un dado in più da tirare e sommare (una sola volta anche se più regole lo chiedono). */
+  extraDie: { abilityId: string; racerId: string } | null;
 }
 
 /** Modificatori del movimento col dado: quelli del Babbo che si muove e quelli degli altri. */
 export function customMoveMods(state: GameState, r: RaceRacer, turn: TurnState): CustomMods {
-  const res: CustomMods = { steps: [], minDie: null, double: null };
+  const res: CustomMods = { steps: [], minDie: null, double: null, extraDie: null };
   const face = turn.substitute ? null : turn.face;
   const own = customOf(r);
   if (own) {
@@ -688,6 +770,7 @@ export function customMoveMods(state: GameState, r: RaceRacer, turn: TurnState):
       if (rule.effect === 'steps') res.steps.push({ abilityId: own.id, racerId: r.id, delta: n, text: n > 0 ? `+${n}` : `−${-n}` });
       if (rule.effect === 'minDie' && (!res.minDie || n > res.minDie.value)) res.minDie = { abilityId: own.id, racerId: r.id, value: n };
       if (rule.effect === 'double') res.double = { abilityId: own.id, racerId: r.id };
+      if (rule.effect === 'extraDie' && !turn.substitute) res.extraDie = { abilityId: own.id, racerId: r.id };
     });
   }
   for (const a of priorityOrder(state)) {
@@ -729,17 +812,30 @@ export function customFinish(state: GameState, a: RaceRacer, finisher: RaceRacer
 
 /** Se il Babbo ha una regola "quando dovrebbe inciampare", l'inciampo è annullato: restituisce gli effetti sostitutivi. */
 export function customWouldTrip(state: GameState, r: RaceRacer, src: Src): Effect[] | null {
+  return customPrevent(state, r, src, 'wouldTrip', 'non inciampa');
+}
+
+/**
+ * Se il Babbo ha una regola "quando altri o una casella lo farebbero arretrare", lo spostamento
+ * indietro è annullato: restituisce gli effetti sostitutivi. I propri poteri non contano.
+ */
+export function customWouldGoBack(state: GameState, r: RaceRacer, src: Src): Effect[] | null {
+  if (src.racerId === r.id) return null;
+  return customPrevent(state, r, src, 'wouldGoBack', 'non arretra');
+}
+
+function customPrevent(state: GameState, r: RaceRacer, src: Src, trigger: 'wouldTrip' | 'wouldGoBack', verb: string): Effect[] | null {
   const def = customOf(r);
   if (!def) return null;
   const source = src.racerId ? race(state).racers.find((x) => x.id === src.racerId) : undefined;
   const ctx: RuleCtx = { other: source && source.id !== r.id ? source : undefined };
   for (let i = 0; i < def.rules.length; i++) {
     const rule = def.rules[i];
-    if (rule.when !== 'wouldTrip' || !ruleReady(state, r, def, i, rule, ctx)) continue;
+    if (rule.when !== trigger || !ruleReady(state, r, def, i, rule, ctx)) continue;
     if (!firstInChain(state, r, def, i, ctx.other)) continue;
     const targets = ruleTargets(state, r, rule, ctx);
     consumeRule(state, r, def, i, rule);
-    log(state, 'ability', `${racerLabel(state, r)} non inciampa («${def.power}»).`, { racerId: r.id, abilityId: def.id });
+    log(state, 'ability', `${racerLabel(state, r)} ${verb} («${def.power}»).`, { racerId: r.id, abilityId: def.id });
     return needsTargets(rule) && targets.length === 0 ? [] : ruleEffects(r, def, rule, targets);
   }
   return null;
@@ -761,7 +857,9 @@ export function substituteRules(state: GameState, r: RaceRacer): { index: number
 // ---------- Valutazione per le CPU ----------
 
 /** Stima grossolana del vantaggio di una regola per il suo proprietario (in "caselle"). */
-export function ruleValue(owner: RaceRacer, rule: CustomRule, targets: RaceRacer[]): number {
+export function ruleValue(owner: RaceRacer, rule: CustomRule, targets: RaceRacer[], state?: GameState): number {
+  // Punti tolti: contano solo quelli che il giocatore colpito ha davvero.
+  const takeable = (playerId: string) => Math.min(rule.amount ?? 1, state ? playerTotal(state, playerId) : (rule.amount ?? 1));
   const side = (t: RaceRacer) => (t.id === owner.id ? 1 : t.ownerId === owner.ownerId ? 0.5 : -1);
   switch (rule.effect) {
     case 'move':
@@ -778,6 +876,12 @@ export function ruleValue(owner: RaceRacer, rule: CustomRule, targets: RaceRacer
       return targets.length ? targets[0].pos - owner.pos + side(targets[0]) * (owner.pos - targets[0].pos) : 0;
     case 'extraTurn':
       return 3.5;
+    case 'losePoints': {
+      const players = [...new Set(targets.map((t) => t.ownerId))].filter((p) => p !== owner.ownerId);
+      return players.reduce((s, p) => s + takeable(p) * 3, 0);
+    }
+    case 'steal':
+      return targets.length && targets[0].ownerId !== owner.ownerId ? takeable(targets[0].ownerId) * 6 : 0;
     default:
       return 0;
   }

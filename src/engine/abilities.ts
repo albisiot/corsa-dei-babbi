@@ -15,6 +15,7 @@ import {
 import {
   abilityOf,
   activeRacers,
+  drawDie,
   has,
   isActive,
   labelById,
@@ -49,7 +50,9 @@ export type Effect =
   /** Scambio di posizione atomico (poteri personalizzati). */
   | { t: 'swap'; a: string; b: string; src: Src }
   /** Turno extra subito dopo quello in corso (poteri personalizzati). */
-  | { t: 'extra'; racerId: string; src: Src };
+  | { t: 'extra'; racerId: string; src: Src }
+  /** Punti tolti a un giocatore e dati a un altro, fino a quelli che ha (poteri personalizzati). */
+  | { t: 'steal'; from: string; to: string; amount: number; racerId: string; src: Src };
 
 function abilitySrc(r: RaceRacer, abilityId: string): Src {
   const b = getBabbo(abilityId);
@@ -295,6 +298,11 @@ export function computeMainMove(state: GameState, r: RaceRacer, turn: TurnState)
   const track = getTrack(rc.trackId);
   const mods: MainMove['mods'] = [];
   const custom = customMoveMods(state, r, turn);
+  if (custom.extraDie && turn.substitute !== 'legs') {
+    const v = drawDie(state);
+    turn.extraRoll = (turn.extraRoll ?? 0) + v;
+    mods.push({ abilityId: custom.extraDie.abilityId, racerId: r.id, delta: v, text: `secondo dado: ${v}`, inBase: true });
+  }
   let base: number;
   if (turn.substitute === 'legs') {
     base = 4;

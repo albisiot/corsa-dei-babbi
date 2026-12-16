@@ -1,6 +1,13 @@
 // Funzioni di supporto condivise dal motore. Operano su una copia di lavoro dello stato.
 import { getBabbo } from './babbi';
+import { rollDie } from './rng';
 import type { GameState, LogKind, Player, RaceRacer, RaceState } from './types';
+
+/** Dado di gara: usa i dadi imposti (test/sandbox) se presenti. */
+export function drawDie(state: GameState): number {
+  if (state.forcedDice && state.forcedDice.length > 0) return state.forcedDice.shift() as number;
+  return rollDie(state);
+}
 
 export function newId(state: GameState, prefix: string): string {
   state.nextId += 1;

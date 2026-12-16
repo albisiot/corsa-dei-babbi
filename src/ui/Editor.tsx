@@ -507,6 +507,9 @@ function amountLabel(rule: CustomRule): (n: number) => string {
       return (n) => (n > 0 ? `avanti di ${n}` : `indietro di ${-n}`);
     case 'points':
       return (n) => (n > 0 ? `+${n} ${n === 1 ? 'punto' : 'punti'}` : `−${-n} ${n === -1 ? 'punto' : 'punti'}`);
+    case 'losePoints':
+    case 'steal':
+      return (n) => `${n} ${n === 1 ? 'punto' : 'punti'}`;
     case 'steps':
       return (n) => (n > 0 ? `${n} ${n === 1 ? 'passo' : 'passi'} in più` : `${-n} ${n === -1 ? 'passo' : 'passi'} in meno`);
     case 'minDie':
@@ -577,6 +580,11 @@ function RuleCard({
     label: id === 'trigger' ? otherName : (TARGETS.find((x) => x.id === id)?.label ?? id).replace('N caselle', '… caselle'),
   }));
   const condSpec = CONDITIONS.find((c) => c.id === rule.cond)?.value;
+  const conds2 = [
+    { value: 'always' as const, label: '— nessuna —' },
+    ...conds.filter((c) => c.value !== 'always' && c.value !== rule.cond).map((c) => ({ ...c, label: c.label.replace(/^se /, '') })),
+  ];
+  const cond2Spec = rule.cond2 ? CONDITIONS.find((c) => c.id === rule.cond2)?.value : undefined;
   const rangeSpec = TARGETS.find((x) => x.id === rule.who)?.range;
   const amount = amountSpec(rule);
   const om = optionalMode(rule.when);
@@ -613,9 +621,27 @@ function RuleCard({
             onChange={(v) => onChange({ condValue: v })}
           />
         ) : null}
+        {rule.cond !== 'always' && conds2.length > 1 ? (
+          <Select
+            id={`${p}-cond2`}
+            label="E inoltre"
+            value={rule.cond2 ?? 'always'}
+            options={conds2}
+            onChange={(v) => onChange({ cond2: v === 'always' ? undefined : v })}
+          />
+        ) : null}
+        {cond2Spec ? (
+          <Select
+            id={`${p}-cv2`}
+            label="Valore"
+            value={rule.cond2Value ?? cond2Spec.def}
+            options={numberOptions(cond2Spec, String).reverse()}
+            onChange={(v) => onChange({ cond2Value: v })}
+          />
+        ) : null}
         <Select
           id={`${p}-eff`}
-          label={rule.when === 'wouldTrip' ? 'Invece di inciampare' : 'Cosa succede'}
+          label={rule.when === 'wouldTrip' ? 'Invece di inciampare' : rule.when === 'wouldGoBack' ? 'Invece di arretrare' : 'Cosa succede'}
           value={rule.effect}
           options={effects}
           onChange={(v) => onChange({ effect: v })}

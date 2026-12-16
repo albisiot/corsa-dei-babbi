@@ -105,12 +105,13 @@ Dal menu, **Crea i tuoi Babbi** apre l'editor:
 - **Aspetto**: pelle, capelli, maglia, cappello, barba e occhiali, con anteprima dal vivo.
 - **Potere**: da 1 a 3 regole. Ogni regola dice *quando* scatta (inizio gara, inizio turno, prima di
   muoversi, al posto del tiro, dopo il tiro, quando si muove, quando qualcuno si ferma sulla sua
-  casella, quando sorpassa o viene sorpassato, quando dovrebbe inciampare…), *se* vale una
-  condizione, *cosa* succede (avanzare o arretrare, inciampare, punti, teletrasporti, scambio di
-  posto, turno extra, passi in più, dado minimo, ritiro o modifica del dado) e *a chi*, con un
-  limite facoltativo (una volta per giro o N volte per gara). L'editor propone solo combinazioni
-  che il motore sa giocare e scrive da solo la descrizione in italiano; si può sostituirla con un
-  testo proprio.
+  casella, quando sorpassa o viene sorpassato, quando dovrebbe inciampare o arretrare…), *se*
+  valgono fino a due condizioni (posizione in gara, dado, casella speciale su cui si trova…),
+  *cosa* succede (avanzare o arretrare, inciampare, punti per sé, punti tolti o rubati agli altri
+  giocatori, teletrasporti, scambio di posto, turno extra, passi in più, dado minimo, un dado in
+  più, ritiro o modifica del dado) e *a chi*, con un limite facoltativo (una volta per giro o N
+  volte per gara). L'editor propone solo combinazioni che il motore sa giocare e scrive da solo la
+  descrizione in italiano; si può sostituirla con un testo proprio.
 
 I Babbi creati compaiono nel catalogo e, dalla schermata di una nuova partita, si sceglie quali
 mettere nel mazzo (anche senza i 28 del gioco, se sono almeno 4). Ogni partita conserva una copia
