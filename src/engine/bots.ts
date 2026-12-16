@@ -1,0 +1,147 @@
+// Bot "semplice": usa la stessa API dei giocatori umani e solo informazioni pubbliche.
+// La casualità dei bot deriva da un hash dello stato, separata dal PRNG della partita.
+import { getBabbo } from './babbi';
+import { activeRacers, getPlayer, getRacer, has, race } from './core';
+import { getLegalCommands, pendingPlayers } from './game';
+import { hashInts, nextFloat } from './rng';
+import { cellAt, getTrack } from './tracks';
+import type { Command, GameState, RaceRacer } from './types';
+
+function botRng(state: GameState, salt: number): { rng: number } {
+  return { rng: hashInts(state.nextLogId, state.nextDecisionId, state.nextId, salt) };
+}
+
+const CHAOS_AFFINITY: Record<string, number> = { zen: 2, valigione: 1, fotografo: 1, karaoke: 1 };
+const PLAIN_AFFINITY: Record<string, number> = { pantofola: 1, maratoneta: 1, natale: 1 };
+
+function cardScore(_state: GameState, babboId: string, trackId: string | null): number {
+  const b = getBabbo(babboId);
+  let s = b.rating;
+  if (trackId === 'sagra') s += CHAOS_AFFINITY[babboId] ?? 0;
+  if (trackId === 'domenica') s += PLAIN_AFFINITY[babboId] ?? 0;
+  return s;
+}
+
+/** Valuta grossolanamente dove si arriva con una certa distanza. */
+function landingValue(state: GameState, r: RaceRacer, distance: number): number {
+  const rc = race(state);
+  const track = getTrack(rc.trackId);
+  const to = Math.min(track.finishIndex, r.pos + distance);
+  if (to >= track.finishIndex) return 100 + distance;
+  const cell = cellAt(track, to);
+  let v = to;
+  if (cell.kind === 'arrow') v += cell.value ?? 0;
+  if (cell.kind === 'trip') v -= has(r, 'zen') ? -2 : 3.5;
+  if (cell.kind === 'star') v += 2;
+  return v;
+}
+
+function chooseOption(state: GameState): string {
+  const d = state.decision;
+  if (!d) throw new Error('Nessuna decisione');
+  const r = getRacer(state, d.racerId);
+  const rc = race(state);
+  const turn = rc.turn;
+  const rnd = botRng(state, d.id);
+  const ids = d.options.map((o) => o.id);
+  switch (d.kind) {
+    case 'pre': {
+      if (ids.includes('pari')) return nextFloat(rnd) < 0.5 ? 'pari' : 'dispari';
+      if (ids.includes('use')) {
+        // Cuoco: conviene se richiama almeno un avversario.
+        const opponents = activeRacers(state).filter(
+          (o) => o.ownerId !== r.ownerId && o.pos > r.pos && o.pos <= r.pos + 3,
+        );
+        return opponents.length > 0 ? 'use' : 'skip';
+      }
+      // Telecomando: colpisce l'avversario più avanti, se è a metà pista o oltre.
+      const track = getTrack(rc.trackId);
+      const targets = d.options
+        .filter((o) => o.targetId)
+        .map((o) => ({ o, t: getRacer(state, o.targetId as string) }))
+        .filter((x) => x.t.ownerId !== r.ownerId)
+        .sort((a, b) => b.t.pos - a.t.pos);
+      if (targets.length > 0 && targets[0].t.pos >= track.finishIndex / 2) return targets[0].o.id;
+      return 'skip';
+    }
+    case 'action': {
+      if (ids.includes('legs') && !r.mem.legsLastTurn) return 'legs';
+      if (ids.includes('nap')) {
+        const track = getTrack(rc.trackId);
+        if (r.pos < track.finishIndex - 12 && nextFloat(rnd) < 0.3) return 'nap';
+      }
+      return 'roll';
+    }
+    case 'reroll': {
+      const face = turn?.face ?? 3;
+      const keep = landingValue(state, r, face);
+      const avg = [1, 2, 3, 4, 5, 6].reduce((s, f) => s + landingValue(state, r, f), 0) / 6;
+      return keep < avg ? 'reroll' : 'keep';
+    }
+    case 'post': {
+      const face = turn?.face ?? 3;
+      const alt = ids.includes('flip') ? 7 - face : (rc.lastFace?.face ?? face);
+      const useId = ids.includes('flip') ? 'flip' : 'swap';
+      return landingValue(state, r, alt) > landingValue(state, r, face) ? useId : 'keep';
+    }
+    case 'extra':
+      return r.tripped ? 'skip' : 'use';
+  }
+}
+
+/** Comando che il bot vuole eseguire per il giocatore indicato, se tocca a lui. */
+export function botCommand(state: GameState, playerId: string): Command | null {
+  const p = getPlayer(state, playerId);
+  if (p.controller !== 'bot') return null;
+  if (!pendingPlayers(state).includes(playerId)) return null;
+  const rnd = botRng(state, p.seat * 7919);
+  switch (state.phase) {
+    case 'draft': {
+      const market = state.draft?.market ?? [];
+      let best = market[0];
+      let bestScore = -Infinity;
+      for (const c of market) {
+        const s = cardScore(state, c.babboId, null) + nextFloat(rnd) * 3;
+        if (s > bestScore) {
+          bestScore = s;
+          best = c;
+        }
+      }
+      return best ? { type: 'DRAFT_PICK', playerId, cardId: best.id } : null;
+    }
+    case 'selection': {
+      const trackId = state.config.trackIds[state.raceIndex] ?? null;
+      const legal = getLegalCommands(state, playerId).filter(
+        (c): c is Extract<Command, { type: 'LOCK_SELECTION' }> => c.type === 'LOCK_SELECTION',
+      );
+      if (legal.length === 0) return null;
+      // Gare finali valgono di più: nelle prime gare il bot tende a risparmiare i Babbi migliori.
+      const racesLeft = state.config.racesCount - state.raceIndex;
+      const save = racesLeft > 1 ? 0.6 : 0;
+      let best = legal[0];
+      let bestScore = -Infinity;
+      for (const c of legal) {
+        const s =
+          c.cardIds.reduce((sum, id) => {
+            const card = p.hand.find((h) => h.id === id);
+            if (!card) return sum;
+            const base = cardScore(state, card.babboId, trackId);
+            return sum + base - save * getBabbo(card.babboId).rating;
+          }, 0) +
+          nextFloat(rnd) * 2;
+        if (s > bestScore) {
+          bestScore = s;
+          best = c;
+        }
+      }
+      return best;
+    }
+    case 'racing': {
+      const d = state.decision;
+      if (!d) return null;
+      return { type: 'ANSWER', playerId, decisionId: d.id, optionId: chooseOption(state) };
+    }
+    default:
+      return null;
+  }
+}

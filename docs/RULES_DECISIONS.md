@@ -1,0 +1,177 @@
+# Decisioni di regolamento
+
+Ruleset: `babbi-1.0` (costante `RULESET_VERSION` in `src/engine/game.ts`). Ogni modifica che
+cambia l'esito di una partita a parità di seme deve aumentare questa versione: i salvataggi di una
+versione diversa vengono ignorati.
+
+Questo file raccoglie le scelte non determinate dalla specifica
+(documento di lavoro iniziale, non incluso nel repository) e quelle che se ne discostano di
+proposito.
+
+## 1. Identità e contenuti
+
+- **Nome**: *Corsa dei Babbi* (richiesto dal committente al posto del nome di lavoro "Race Chaos").
+- **Tema**: "babbi" nel senso di papà buffi, ognuno con una mania (navigatore, barbecue, divano,
+  telecomando…). Tutto il testo è in italiano.
+- **Catalogo originale di 28 Babbi, non i 36 archetipi della sezione 4.** La specifica chiede
+  identità, nomi, testi e illustrazioni originali e vieta di riprodurre materiale protetto. Invece
+  di rivestire uno per uno i 36 personaggi del gioco da tavolo, il catalogo è stato progettato da
+  zero con le stesse famiglie di meccaniche (dadi, velocità, controllo, reazioni, punti, turno,
+  copia). È quindi una deviazione esplicita dal requisito "P0 = 36 archetipi" e dai test
+  T05–T10, T12–T22, T30, T33–T35, che parlano di archetipi specifici: al loro posto ci sono test
+  positivi e negativi per ciascuno dei 28 poteri (`src/engine/abilities.test.ts`).
+- **Grafica**: i Babbi sono disegnati in SVG dal codice (`src/ui/Sprite.tsx`), niente emoji,
+  immagini esterne o asset di terzi. Font: Lilita One e Nunito (Google Fonts, licenza OFL).
+
+### Catalogo
+
+| Babbo | Potere | Tipo | Effetto |
+|---|---|---|---|
+| Babbo Navigatore | Ricalcolo il percorso | dadi | Fino a 3 volte per gara, dopo il tiro può ritirare il dado. Tiene il nuovo risultato. |
+| Babbo Pantofola | Passo costante | velocità | Il dado vale sempre almeno 3 passi: 1 e 2 contano come 3. La faccia del dado non cambia. |
+| Babbo Barbecue | Chiosco della grigliata | punti | Quando un altro Babbo si ferma sulla sua casella (escluso il via), +1 punto. Massimo 2 per gara. |
+| Babbo Telecomando | Pausa pubblicità | controllo | Una volta per gara, prima di muoversi, fa inciampare un altro Babbo in gara. |
+| Babbo Fai-da-te | Lo giro io | dadi | Una volta per gara, dopo il tiro capovolge il dado (7 meno il tiro). |
+| Babbo Natale | Slitta trainata | velocità | Se all'inizio del movimento è ultimo (anche a pari merito), +2 passi. |
+| Babbo Tassista | Salga, la porto io | reazioni | Quando un altro Babbo si ferma sulla sua casella (escluso il via e chi arriva in taxi), avanzano entrambi di 2. |
+| Babbo Brontolone | Ai miei tempi… | controllo | Chi inizia il movimento principale dalla sua casella (escluso il via) ha −2 passi. |
+| Babbo Palestrato | Giorno di gambe | velocità | Invece di tirare può muoversi di 4. Due turni di fila: a fine movimento inciampa. |
+| Babbo Cuoco | A tavola! | controllo | Una volta per gara, prima di muoversi, teletrasporta sulla sua casella chi è fino a 3 caselle davanti. |
+| Babbo Divano | Pisolino | velocità | Invece di tirare resta fermo: al turno dopo il movimento principale vale il doppio +1. |
+| Babbo Pescatore | Abbocca! | punti | Quando il dado finale è 1, +1 punto (e si muove comunque di 1). |
+| Babbo Golfista | Drive potente | dadi | Con un 6 tira ancora una volta e aggiunge il risultato. |
+| Babbo Fotografo | Foto di gruppo | punti | Quando si ferma con almeno altri 2 Babbi, +1 punto. Massimo 2 per gara. |
+| Babbo Automobilista | Clacson | controllo | Chi lo sorpassa arretra di 1 alla fine del proprio movimento. |
+| Babbo Maratoneta | Fiato lungo | velocità | Dalla seconda curva (casella 15) in poi, +2 passi al movimento principale. |
+| Babbo Ragioniere | Pari o dispari | dadi | Prima di tirare dichiara pari o dispari: indovina +2 passi, sbaglia −1. |
+| Babbo Burlone | Ride delle disgrazie | reazioni | Quando un Babbo davanti a lui ottiene 1 come dado finale, avanza di 2. Una volta per giro. |
+| Babbo Briscola | Carta su carta | dadi | Fino a 2 volte per gara sostituisce il suo tiro con l'ultimo dado finale di un altro Babbo. |
+| Babbo Ciclista | In scia | velocità | +2 passi se inizia il movimento principale su una casella con altri Babbi (escluso il via). |
+| Babbo Valigione | Bagaglio pesante | velocità | Né altri Babbi né caselle possono farlo arretrare o teletrasportarlo indietro. |
+| Babbo Zen | Respira | punti | Non inciampa mai: ogni volta che dovrebbe, guadagna 1 punto. |
+| Babbo Capostazione | Fischio di partenza | turno | Una volta per gara, dopo il suo movimento, gioca subito un turno extra. |
+| Babbo Copione | Faccio come te | copia | All'inizio di ogni suo turno copia il potere del Babbo in testa (mai un altro Copione). |
+| Babbo Smartphone | Aggiornamento in corso | turno | Parte dalla casella 5 ma salta il primo movimento. |
+| Babbo Tifoso | Coro da stadio | reazioni | Quando un altro Babbo lo sorpassa avanza di 1. Una volta per giro. |
+| Babbo col Cane | Il cane tira | velocità | All'inizio di ogni suo turno, se c'è qualcuno davanti, avanza di 1 (anche se inciampato). |
+| Babbo Karaoke | Stonato | controllo | Chi si ferma sulla sua casella (escluso il via) arretra di 1. |
+
+## 2. Numero di giocatori: da 2 a 20
+
+La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scelte
+(`src/engine/rules.ts`):
+
+| Giocatori | Babbi in squadra (4 gare) | Babbi a testa in gara | Babbi in gara |
+|---|---:|---:|---:|
+| 2 | 8 | 2 | 4 |
+| 3 | 4 | 1 | 3 |
+| 3, variante doppia | 8 | 2 | 6 |
+| 4–20 | 4 | 1 | 4–20 |
+
+- Squadra = gare × Babbi a testa in gara: con meno gare la squadra si riduce in proporzione.
+- **Posti a premio** in base ai Babbi in gara: fino a 5 → 2 posti; 6–8 → 3; 9–12 → 4; 13–16 → 5;
+  17–20 → 6. Così con molti concorrenti la gara non si chiude dopo due arrivi lasciando quasi
+  tutti a mani vuote.
+- **Punti per piazzamento**: l'ultimo posto a premio vale come il 2° della tabella 3.7 (1, 2, 2, 3
+  nelle quattro gare) e ogni posto sopra vale 2 punti in più. Con 2 posti si ottiene esattamente
+  la tabella della specifica (3/1, 4/2, 4/2, 5/3); a 20 giocatori in gara 1: 11/9/7/5/3/1.
+  Con 1, 2 o 3 gare si usano le prime righe di (2), (1, 3), (1, 2, 3).
+- **Mazzo**: servono giocatori × carte a testa. Quando superano i 28 Babbi (da 8 giocatori in su
+  con 4 gare) il mazzo contiene più copie dello stesso Babbo, ognuna con un id di carta proprio.
+  Due copie dello stesso Babbo possono trovarsi nella stessa gara: sono Babbi distinti a tutti
+  gli effetti.
+- **Draft**: ogni ondata mette sul mercato 2 carte per giocatore e ognuno ne sceglie 2 a
+  serpentina (A B C … C B A); con 2 giocatori ondate da 8 e 4 scelte a testa (A B B A A B B A).
+  Il primo a scegliere ruota di un posto a ogni ondata. Le ondate sono quante servono a riempire
+  le squadre.
+
+## 3. Turno e movimento
+
+- **Fasi**: inizio turno (Copione aggiorna la copia, poi il Cane) → eventuale recupero
+  dall'inciampo → poteri prima del movimento (Telecomando, Cuoco, Ragioniere) → azione (tiro, 4
+  passi del Palestrato, pisolino del Divano) → rilanci (Navigatore) → poteri dopo il tiro
+  (Fai-da-te, Briscola) → effetti sul dado finale (Pescatore, Burlone) → calcolo dei passi →
+  movimento e reazioni → fine turno (crampi del Palestrato, turno extra del Capostazione).
+- **Scelte facoltative solo nel proprio turno**: le scelte le fa il proprietario del Babbo attivo.
+  Tutte le reazioni (Tassista, Karaoke, Automobilista, Tifoso, Burlone…) sono obbligatorie e
+  automatiche, così non servono finestre di risposta per gli altri giocatori.
+- **Inciampo**: un Babbo inciampato, al suo turno, si rialza e salta l'intero turno: niente
+  poteri prima del movimento e niente tiro. Gli effetti di inizio turno (Cane) avvengono comunque,
+  perché vengono prima del recupero. Un secondo inciampo mentre è già inciampato non si accumula.
+- **Distanza minima 0**: i modificatori non rendono mai negativo il movimento principale.
+  Un movimento di 0 non genera né spostamento né arrivo.
+- **Sorpasso**: `from < posizione altrui < to`, calcolato sulle posizioni prima dello spostamento.
+  Teletrasporti (Cuoco) non sorpassano nessuno ma possono attivare effetti d'arrivo.
+- **Ordine di risoluzione**: quando più effetti scattano insieme si applica prima la casella, poi
+  il Babbo attivo, poi gli altri nell'ordine di turno a partire dall'attivo. Gli effetti generati
+  da un effetto si risolvono subito (in profondità), prima di quelli ancora in coda; ogni effetto
+  ricontrolla le sue condizioni al momento dell'applicazione (es. "se è ancora su quella casella").
+- **Tassista**: non scatta per chi arriva già in taxi, altrimenti due Tassisti si rilancerebbero
+  all'infinito.
+- **Valigione**: è immune agli spostamenti indietro causati da altri Babbi o dalle caselle; i suoi
+  stessi effetti possono farlo arretrare.
+- **Copione**: copia il potere del Babbo più avanti fra gli altri (se è lui in testa, copia chi
+  lo segue più da vicino), mai un altro Copione; a pari merito sceglie il primo nell'ordine di
+  priorità. I limiti d'uso per gara restano legati al Copione, non al Babbo copiato. Se i Babbi
+  più avanti sono tutti Copioni tiene la copia precedente.
+- **Smartphone**: la casella 5 iniziale è un posizionamento, non un movimento (niente arrivi né
+  sorpassi); il primo movimento saltato funziona come un inciampo.
+- **"Una volta per giro"**: il giro aumenta quando il turno torna al primo Babbo dell'ordine.
+- **Limiti tecnici**: al massimo 400 effetti per singola azione (poi la catena si interrompe con un
+  avviso nel registro) e 4000 turni per gara (poi la gara termina senza assegnare i posti residui).
+  Nelle simulazioni nessuna gara ha mai raggiunto questi limiti.
+
+## 4. Gara, punti e partita
+
+- La gara termina appena tutti i posti a premio sono assegnati; gli effetti ancora in coda vengono
+  scartati. Chi taglia il traguardo esce dalla gara: i suoi poteri non agiscono più e non conta per
+  "davanti/dietro/in testa".
+- Se in pista resta un solo Babbo e ci sono ancora posti liberi, prende il primo posto libero e la
+  gara finisce. Se non resta nessuno, i posti residui non vengono assegnati.
+- I bonus (stelle, poteri a punti) si sommano ai premi. Il totale di un giocatore non scende mai
+  sotto zero. Il registro punti conserva il dettaglio per gara.
+- **Primo giocatore**: gara 1 con uno spareggio col dado (vince il risultato più alto non
+  condiviso; se non ce n'è uno, si ritira). Gare successive: nei formati a 2 Babbi per giocatore
+  parte chi ha preso meno punti nella gara appena finita; negli altri casi il proprietario del
+  Babbo rimasto più indietro tra quelli che non sono arrivati. Pareggi: spareggio col dado.
+- **Ordine dei turni in gara**: a partire dal primo giocatore, in ordine di posto. Nei formati
+  doppi l'ordine è prima il primo Babbo di ogni giocatore, poi il secondo di ognuno (A1 B1 A2 B2);
+  ogni giocatore decide quale dei suoi due va per primo selezionandolo per primo.
+- **Fine partita**: vince chi ha più punti; i pari merito condividono la vittoria.
+
+## 5. Piste
+
+| Pista | Lunghezza | Seconda curva | Caselle speciali |
+|---|---:|---:|---|
+| Viale della Domenica | 30 | 15 | nessuna |
+| Sagra del Caos | 30 | 15 | 4: +2 · 7: stella · 10: inciampo · 13: −2 · 17: +3 · 21: stella · 24: inciampo · 27: −3 |
+
+La sequenza di un campionato alterna le due piste partendo dal Viale. Frecce = spostamento
+separato (che può far scattare altre caselle e reazioni); stella = +1 punto a chi si ferma;
+inciampo = come un inciampo da potere. Via e traguardo non hanno effetti. `validateTrack`
+rifiuta piste con effetti su via o traguardo, frecce senza valore o che portano prima del via, e
+coppie di frecce che si rimandano a vicenda; una freccia che supera il traguardo porta al traguardo.
+
+## 6. CPU
+
+- Usano solo informazioni pubbliche: non vedono le scelte segrete non ancora rivelate né il seme.
+- Il loro generatore casuale è separato da quello della partita (derivato dai contatori interni
+  della partita e dal giocatore), così le decisioni delle CPU non spostano i dadi della gara e
+  restano riproducibili.
+- Euristiche: valore della casella d'arrivo per rilanci e scelte dopo il tiro; valutazione del
+  Babbo con affinità per la pista nel draft e nella selezione; il Telecomando colpisce l'avversario
+  più avanti dopo metà pista; il Capostazione usa il turno extra appena può.
+
+## 7. Bilanciamento preliminare
+
+Simulazione di `npm run simulate`: 90 campionati CPU da 3 a 8 giocatori (360 gare, nessuna
+interrotta). Percentuale di gare vinte per Babbo, da prendere con cautela (circa 70 gare
+ciascuno, margine di errore di diversi punti):
+
+- più forti: Golfista 41%, Ragioniere 30%, Maratoneta 28%, Fai-da-te 28%, Navigatore 27%;
+- più deboli in vittorie: Barbecue 2%, Burlone 6%, Valigione 7%, Fotografo 9%, Palestrato 10%.
+
+Barbecue, Pescatore, Zen e Fotografo vincono poco ma portano in media 0,8–2 punti bonus per gara:
+contano sul punteggio del campionato, non sul traguardo. Il Golfista è il primo candidato a un
+ritocco (ad esempio un limite di usi per gara) se le partite vere confermano il dato.
+Il test di simulazione fallisce se un Babbo supera il 60% di vittorie o se una gara si blocca.

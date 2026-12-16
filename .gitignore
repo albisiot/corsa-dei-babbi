@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-single/
+*.log
+.DS_Store
+.claude/
+# Documento di lavoro iniziale: resta solo in locale.
+CLAUDE_CODE_Magical_Athlete_App.md
