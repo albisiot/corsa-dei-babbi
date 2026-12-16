@@ -1,6 +1,7 @@
 // API pubblica del motore: creazione partita, comandi validati, viste.
-import { BABBI, hasBabbo } from './babbi';
+import { BABBI, isBuiltInBabbo } from './babbi';
 import { getPlayer, log, newId } from './core';
+import { syncGameBabbi, validateCustomBabbo } from './custom';
 import { shuffle } from './rng';
 import { answerRaceDecision, dieOff, startRace } from './race';
 import {
@@ -34,10 +35,22 @@ export function validateConfig(config: GameConfig): string[] {
   config.players.forEach((p, i) => {
     if (!p.name.trim()) errors.push(`Il giocatore ${i + 1} non ha un nome.`);
   });
-  const pool = config.pool ?? BABBI.map((b) => b.id);
+  const custom = config.customBabbi ?? [];
+  const customIds = new Set<string>();
+  for (const def of custom) {
+    errors.push(...validateCustomBabbo(def));
+    if (customIds.has(def.id)) errors.push(`Babbo personalizzato ripetuto: ${def.name}`);
+    customIds.add(def.id);
+  }
+  const pool = defaultPool(config);
   if (pool.length < 4) errors.push('Servono almeno 4 Babbi nel mazzo.');
-  for (const id of pool) if (!hasBabbo(id)) errors.push(`Babbo sconosciuto: ${id}`);
+  for (const id of pool) if (!isBuiltInBabbo(id) && !customIds.has(id)) errors.push(`Babbo sconosciuto: ${id}`);
   return errors;
+}
+
+/** Babbi nel mazzo: quelli indicati, oppure tutti quelli del gioco più i personalizzati. */
+function defaultPool(config: GameConfig): string[] {
+  return config.pool ?? [...BABBI.map((b) => b.id), ...(config.customBabbi ?? []).map((b) => b.id)];
 }
 
 /** Mazzo di carte con id unici; se servono più carte del catalogo, si aggiungono copie. */
@@ -52,6 +65,7 @@ function buildDeck(state: GameState, pool: string[], needed: number): Card[] {
 export function createGame(config: GameConfig): GameState {
   const errors = validateConfig(config);
   if (errors.length) throw new Error(errors.join(' '));
+  syncGameBabbi({ config });
   const players: Player[] = config.players.map((p, i) => ({
     id: `p${i + 1}`,
     seat: i + 1,
@@ -83,8 +97,7 @@ export function createGame(config: GameConfig): GameState {
   };
   const n = players.length;
   const hand = handSize(n, config.racesCount, config.doubleRacers);
-  const pool = config.pool ?? BABBI.map((b) => b.id);
-  const deck = buildDeck(state, pool, n * hand);
+  const deck = buildDeck(state, defaultPool(config), n * hand);
   log(state, 'info', `Nuova partita: ${n} giocatori, ${config.racesCount} ${config.racesCount === 1 ? 'gara' : 'gare'}, ${hand} Babbi a testa.`);
   if (config.distribution === 'random') {
     for (let k = 0; k < hand; k++) {
@@ -169,6 +182,7 @@ export function pendingPlayers(state: GameState): string[] {
 }
 
 export function getLegalCommands(state: GameState, playerId: string): Command[] {
+  syncGameBabbi(state);
   const cmds: Command[] = [];
   if (state.phase === 'draft' && state.draft && state.draft.order[state.draft.pickIndex] === playerId) {
     for (const c of state.draft.market) cmds.push({ type: 'DRAFT_PICK', playerId, cardId: c.id });
@@ -194,6 +208,7 @@ export function getLegalCommands(state: GameState, playerId: string): Command[] 
 /** Applica un comando validato. Lo stato in ingresso non viene mai modificato. */
 export function applyCommand(input: GameState, cmd: Command): CommandResult {
   const fail = (error: string): CommandResult => ({ state: input, ok: false, error });
+  syncGameBabbi(input);
   const state = structuredClone(input);
   switch (cmd.type) {
     case 'DRAFT_PICK': {

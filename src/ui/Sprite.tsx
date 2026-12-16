@@ -186,13 +186,26 @@ function Glasses({ look }: { look: BabboLook }) {
   }
 }
 
-export const BabboFace = memo(function BabboFace({ babboId, size = 48, title }: { babboId: string; size?: number; title?: string }) {
-  const b = getBabbo(babboId);
-  const look = b.look;
+export const BabboFace = memo(function BabboFace({
+  babboId,
+  look: lookProp,
+  name,
+  size = 48,
+  title,
+}: {
+  babboId?: string;
+  /** Aspetto da disegnare direttamente (anteprima dell'editor, Babbi della libreria). */
+  look?: BabboLook;
+  name?: string;
+  size?: number;
+  title?: string;
+}) {
+  const b = lookProp ? null : getBabbo(babboId ?? '');
+  const look = lookProp ?? (b as NonNullable<typeof b>).look;
   const skinShadow = shade(look.skin, -28);
   const hidesEyes = look.glasses === 'sun';
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} role="img" aria-label={title ?? b.name} className="face">
+    <svg viewBox="0 0 64 64" width={size} height={size} role="img" aria-label={title ?? name ?? b?.name ?? 'Babbo'} className="face">
       {title ? <title>{title}</title> : null}
       {look.hat === 'hood' ? <Hat look={look} /> : null}
       <path d="M8 64c2-11 11-16 24-16s22 5 24 16z" fill={look.shirt} />

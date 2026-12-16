@@ -19,6 +19,8 @@ il telecomando e chi guadagna punti senza salire sul podio.
   caso di pareggio.
 - **Gara rapida**: una sola gara sulla pista che preferisci, con Babbi a caso, per imparare.
 - **28 Babbi originali**, ognuno con un potere funzionante e testato (catalogo consultabile nel gioco).
+- **Editor dei Babbi** («Crea i tuoi Babbi» nel menu): aspetto, nome e potere costruito con regole
+  a blocchi; i Babbi creati entrano nel catalogo e nel mazzo, e si passano agli amici in JSON.
 - **2 piste**: *Viale della Domenica* (senza caselle speciali) e *Sagra del Caos* (frecce, stelle,
   caselle che fanno inciampare).
 - **CPU** con euristiche che usano solo informazioni pubbliche, velocità regolabile e pausa.
@@ -74,16 +76,17 @@ src/
     types.ts       modello di dominio (GameState, comandi, decisioni)
     rng.ts         PRNG con seme (mulberry32): partite riproducibili
     rules.ts       parametri che dipendono da giocatori e gare
-    babbi.ts       catalogo dei 28 Babbi
+    babbi.ts       catalogo dei 28 Babbi e registro dei Babbi personalizzati della partita
     abilities.ts   poteri: hook per ogni fase del turno
+    custom.ts      poteri personalizzati: blocchi, validazione, descrizioni, interprete
     race.ts        turni, movimenti, coda degli effetti, fine gara
     game.ts        creazione partita, draft, selezione, applyCommand
     bots.ts        CPU
     tracks.ts      piste (dati) e validazione
     simulation.ts  partite CPU contro CPU
     *.test.ts      test Vitest
-  persistence/   salvataggio in localStorage
-  ui/            componenti React (menu, setup, draft, gara, risultati, catalogo)
+  persistence/   salvataggio in localStorage (partita e libreria dei Babbi creati)
+  ui/            componenti React (menu, setup, draft, gara, risultati, catalogo, editor)
   styles.css
 docs/
   RULES_DECISIONS.md  decisioni di regolamento non coperte dalla specifica
@@ -94,8 +97,32 @@ Il motore espone `createGame(config)`, `getLegalCommands(state, playerId)` e
 `applyCommand(state, command)`: ogni comando restituisce un nuovo stato (quello vecchio non viene
 toccato), e con lo stesso seme e gli stessi comandi la partita è identica.
 
+## Creare i propri Babbi
+
+Dal menu, **Crea i tuoi Babbi** apre l'editor:
+
+- **Identità**: nome, nome del potere, tipo e una forza da 1 a 10 che le CPU usano nel draft.
+- **Aspetto**: pelle, capelli, maglia, cappello, barba e occhiali, con anteprima dal vivo.
+- **Potere**: da 1 a 3 regole. Ogni regola dice *quando* scatta (inizio gara, inizio turno, prima di
+  muoversi, al posto del tiro, dopo il tiro, quando si muove, quando qualcuno si ferma sulla sua
+  casella, quando sorpassa o viene sorpassato, quando dovrebbe inciampare…), *se* vale una
+  condizione, *cosa* succede (avanzare o arretrare, inciampare, punti, teletrasporti, scambio di
+  posto, turno extra, passi in più, dado minimo, ritiro o modifica del dado) e *a chi*, con un
+  limite facoltativo (una volta per giro o N volte per gara). L'editor propone solo combinazioni
+  che il motore sa giocare e scrive da solo la descrizione in italiano; si può sostituirla con un
+  testo proprio.
+
+I Babbi creati compaiono nel catalogo e, dalla schermata di una nuova partita, si sceglie quali
+mettere nel mazzo (anche senza i 28 del gioco, se sono almeno 4). Ogni partita conserva una copia
+dei Babbi personalizzati con cui è iniziata: modificarli dopo non cambia le partite in corso.
+
+**Importa o esporta** produce un file JSON (`format: "corsa-dei-babbi/babbi"`) da mandare a un
+amico o da tenere come copia; all'importazione i testi troppo lunghi vengono accorciati, le
+combinazioni non ammesse corrette e gli identificativi già usati sostituiti.
+
 ## Salvataggi
 
 La partita in corso e le impostazioni stanno in `localStorage` sotto la chiave
-`corsa-dei-babbi.save.v1`. Un salvataggio di versione diversa o danneggiato viene ignorato e si
-riparte dal menu. Nessun dato lascia il dispositivo.
+`corsa-dei-babbi.save.v1`; i Babbi creati nell'editor sotto `corsa-dei-babbi.babbi.v1`. Un
+salvataggio di versione diversa o danneggiato viene ignorato e si riparte dal menu; un Babbo non
+valido viene scartato. Nessun dato lascia il dispositivo.

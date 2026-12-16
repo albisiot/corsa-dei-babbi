@@ -5,9 +5,9 @@ Ultimo aggiornamento: 16 dicembre 2026 · ruleset `babbi-1.0` · versione 0.1.0
 ## In sintesi
 
 La partita locale è completa e giocabile da 2 a 20 giocatori, umani e CPU: draft, scelta segreta,
-gare con tutti i poteri, punteggi, risultati e ripresa dopo il refresh. Mancano gli strumenti di
-game design della priorità P1 (editor, sandbox, simulatore nell'interfaccia) e il multiplayer
-remoto (P2).
+gare con tutti i poteri, punteggi, risultati e ripresa dopo il refresh. C'è l'editor per creare
+nuovi Babbi dentro l'app, con import/export JSON. Mancano la sandbox, l'editor di piste, il
+simulatore nell'interfaccia e il multiplayer remoto (P2).
 
 ## Milestone
 
@@ -28,7 +28,8 @@ remoto (P2).
 | Pubblicazione su GitHub Pages | fatto | https://albisiot.github.io/corsa-dei-babbi/ a ogni push su `main` |
 | Build a file singolo | fatto | `npm run build:single` |
 | Sandbox nell'interfaccia | da fare | il motore supporta già dadi imposti (`forcedDice`) |
-| Editor di Babbi e piste, import/export JSON | da fare | `registerTrack` e `validateTrack` già pronti |
+| Editor di Babbi con poteri a regole, import/export JSON | fatto | `src/engine/custom.ts`, `src/ui/Editor.tsx` |
+| Editor di piste | da fare | `registerTrack` e `validateTrack` già pronti |
 | Simulatore nell'interfaccia (Web Worker, CSV/JSON) | da fare | oggi esiste come test (`npm run simulate`) |
 | Test end-to-end nel browser (Playwright) | da fare | verifiche manuali eseguite, vedi sotto |
 | PWA / gioco offline installabile | da fare | |
@@ -36,7 +37,7 @@ remoto (P2).
 
 ## Test automatici
 
-`npm test`: 105 test in 4 file, tutti verdi.
+`npm test`: 135 test in 6 file, tutti verdi.
 
 - `src/engine/rules.test.ts`: punteggi e posti a premio, ordini del draft, mazzo a 20 giocatori,
   validazione della configurazione e delle piste, movimenti, caselle, sorpassi, fine gara, pareggi,
@@ -46,8 +47,14 @@ remoto (P2).
   c'è almeno un caso in cui il potere scatta e uno in cui non deve scattare.
 - `src/engine/simulation.test.ts`: 90 campionati CPU (3–8 giocatori, 360 gare); fallisce se una
   gara si blocca o se un Babbo vince più del 60% delle gare.
+- `src/engine/custom.test.ts`: correzione e descrizione delle regole, validazione, ogni momento
+  delle regole personalizzate in gara (modificatori, dado, arrivi, sorpassi, traguardo, inciampo,
+  scelte facoltative, bersaglio a scelta, al posto del tiro, turno extra, inizio gara, Copione,
+  Valigione, anti-ciclo) e campionati CPU con Babbi personalizzati.
 - `src/persistence/storage.test.ts`: salvataggi validi accettati, corrotti o di altre versioni
   rifiutati.
+- `src/persistence/library.test.ts`: esportazione e reimportazione, identificativi in conflitto,
+  file non validi.
 
 ### Corrispondenza con i test di accettazione della specifica
 
@@ -57,7 +64,7 @@ remoto (P2).
 | T03, T04, T11 (movimento, inciampo, frecce) | coperti; T04 adattato ai poteri originali |
 | T23 (gara chiusa con eventi pendenti), T26 (pareggio finale) | coperti |
 | T24 (salvataggio durante una scelta), T25 (determinismo) | coperti |
-| T27 (dati corrotti) | coperto per i salvataggi; l'import JSON non esiste ancora |
+| T27 (dati corrotti) | coperto per i salvataggi e per l'import dei Babbi |
 | T28 (build sotto sottocartella) | coperto: il sito gira sotto `/corsa-dei-babbi/` |
 | T29 (campionati CPU) | coperto ed esteso a 7, 10, 13, 16 e 20 giocatori |
 | T31 (scelte hot-seat) | verificato a mano nel browser; le CPU usano solo dati pubblici |
@@ -69,10 +76,15 @@ remoto (P2).
   finale; ripresa corretta dopo il refresh; nessun errore in console.
 - 20 giocatori (3 umani, 17 CPU) su schermo da telefono: schermata di passaggio del dispositivo,
   pista affollata leggibile, gara completata con 6 posti a premio.
+- Editor: creazione di un Babbo con due regole, salvataggio, importazione di 4 Babbi, duplica ed
+  elimina con conferma, catalogo con filtro «creati da te», gara rapida con soli Babbi creati
+  (draft, potere sul dado scelto dal giocatore, ripresa dopo il refresh), layout da telefono;
+  nessun errore in console.
 
 ## Prossimi passi suggeriti
 
 1. Partite vere con amici per confermare il bilanciamento (il Golfista sembra il più forte).
-2. Sandbox nell'interfaccia: scegli pista, posizioni e dadi per provare le combinazioni.
-3. Editor di piste con import/export JSON.
-4. Test Playwright del flusso principale.
+2. Nuovi Babbi originali creati con l'editor (o aggiunti al catalogo del gioco).
+3. Sandbox nell'interfaccia: scegli pista, posizioni e dadi per provare le combinazioni.
+4. Editor di piste con import/export JSON.
+5. Test Playwright del flusso principale.

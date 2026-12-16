@@ -1,5 +1,30 @@
 export * from './types';
-export { BABBI, getBabbo } from './babbi';
+export { BABBI, getBabbo, isBuiltInBabbo } from './babbi';
+export {
+  CATEGORIES,
+  CONDITIONS,
+  EFFECTS,
+  LOOK_OPTIONS,
+  MAX_RULES,
+  NAME_MAX,
+  POWER_MAX,
+  TARGETS,
+  TEXT_MAX,
+  TRIGGERS,
+  allowedConditions,
+  allowedEffects,
+  allowedTargets,
+  amountSpec,
+  describeRule,
+  describeRules,
+  normalizeRule,
+  optionalMode,
+  syncGameBabbi,
+  triggerInfo,
+  validateCustomBabbo,
+  withAutoText,
+} from './custom';
+export type { NumberSpec, TriggerInfo } from './custom';
 export { TRACKS, getTrack, cellAt, defaultTrackSequence } from './tracks';
 export * from './rules';
 export { createGame, applyCommand, getLegalCommands, pendingPlayers, validateConfig, RULESET_VERSION } from './game';

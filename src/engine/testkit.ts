@@ -1,9 +1,9 @@
 // Strumenti per test e sandbox: costruiscono una gara con posizioni e dadi imposti.
-import { raceSetup } from './abilities';
+import { syncGameBabbi } from './custom';
 import { applyCommand, RULESET_VERSION, SCHEMA_VERSION } from './game';
-import { advance } from './race';
+import { advance, setupRace } from './race';
 import { placesFor, PLAYER_COLORS } from './rules';
-import type { GameState, Player, RaceRacer } from './types';
+import type { CustomBabboDef, GameState, Player, RaceRacer } from './types';
 
 export interface TestRacer {
   babbo: string;
@@ -20,6 +20,8 @@ export interface TestRaceOptions {
   places?: number;
   setup?: boolean;
   racesCount?: number;
+  /** Babbi personalizzati disponibili nella gara. */
+  custom?: CustomBabboDef[];
 }
 
 export function makeRaceState(opts: TestRaceOptions): GameState {
@@ -58,6 +60,7 @@ export function makeRaceState(opts: TestRaceOptions): GameState {
       doubleRacers: false,
       trackIds: Array.from({ length: racesCount }, () => trackId),
       seed: 42,
+      customBabbi: opts.custom,
     },
     phase: 'racing',
     players,
@@ -93,7 +96,8 @@ export function makeRaceState(opts: TestRaceOptions): GameState {
     nextStartPlayerId: null,
     forcedDice: opts.dice ? opts.dice.slice() : [],
   };
-  if (opts.setup) raceSetup(state);
+  syncGameBabbi(state);
+  if (opts.setup) setupRace(state);
   advance(state);
   return state;
 }

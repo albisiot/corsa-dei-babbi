@@ -21,6 +21,17 @@ import {
 } from './abilities';
 import { getBabbo } from './babbi';
 import {
+  consumeRule,
+  customOf,
+  customRaceStart,
+  customWouldTrip,
+  describeRule,
+  needsTargets,
+  ruleEffects,
+  ruleReady,
+  ruleTargets,
+} from './custom';
+import {
   activeRacers,
   addPoints,
   getPlayer,
@@ -35,7 +46,17 @@ import {
 import { rollDie } from './rng';
 import { placePoints, placesFor, racersPerRace } from './rules';
 import { getTrack } from './tracks';
-import type { DecisionKind, DecisionOption, GameState, RaceRacer, RaceSummary, TurnState } from './types';
+import type {
+  CustomBabboDef,
+  CustomRule,
+  CustomTrigger,
+  DecisionKind,
+  DecisionOption,
+  GameState,
+  RaceRacer,
+  RaceSummary,
+  TurnState,
+} from './types';
 
 /** Limite tecnico di effetti per singola azione (non è una regola di gioco). */
 export const MAX_EFFECTS_PER_ACTION = 400;
@@ -130,8 +151,14 @@ export function startRace(state: GameState): void {
     `Gara ${idx + 1} di ${state.config.racesCount}: ${track.name}. In palio ${pts.map((p, i) => `${i + 1}° ${p} pt`).join(', ')}. Parte ${getPlayer(state, startPlayerId).name}.`,
   );
   log(state, 'info', `In gara: ${racers.map((r) => racerLabel(state, r)).join(', ')}.`);
-  raceSetup(state);
+  setupRace(state);
   advance(state);
+}
+
+/** Preparazione: poteri di partenza del gioco e dei Babbi personalizzati. */
+export function setupRace(state: GameState): void {
+  raceSetup(state);
+  resolve(state, customRaceStart(state));
 }
 
 // ---------- Scheduler ----------
@@ -254,11 +281,29 @@ function stepTurn(state: GameState, turn: TurnState): void {
         ask(state, 'pre', r, pre.title, pre.options);
         return;
       }
+      if (runCustom(state, r, turn, 'beforeMove')) return;
       turn.stage = 'action';
       return;
     }
     case 'action': {
       ask(state, 'action', r, `${getBabbo(r.babboId).name}: come ti muovi?`, actionOptions(state, r));
+      return;
+    }
+    case 'substitute': {
+      const def = customOf(r);
+      const i = turn.subRule ?? -1;
+      const rule = def?.rules[i];
+      if (!def || !rule || turn.cUsed?.includes(i)) {
+        turn.stage = 'end';
+        return;
+      }
+      const targets = ruleTargets(state, r, rule, {});
+      if (rule.who === 'chosen' && targets.length > 0) {
+        askCustom(state, r, i, `«${def.power}»: scegli il bersaglio.`, targetOptions(state, rule, targets));
+        return;
+      }
+      applyRule(state, r, turn, def, i, rule, targets);
+      turn.stage = 'end';
       return;
     }
     case 'reroll': {
@@ -278,6 +323,7 @@ function stepTurn(state: GameState, turn: TurnState): void {
         ask(state, 'post', r, `Hai tirato ${turn.face}. Usi il tuo potere?`, opts);
         return;
       }
+      if (runCustom(state, r, turn, 'afterRoll')) return;
       turn.stage = 'commit';
       return;
     }
@@ -320,13 +366,18 @@ function stepTurn(state: GameState, turn: TurnState): void {
     }
     case 'end': {
       if (rc.ended) return;
-      if (isActive(r) && turn.usedLegs && r.mem.legsLastTurn) {
-        log(state, 'ability', `${racerLabel(state, r)} ha i crampi dopo due giorni di gambe.`, { racerId: r.id, abilityId: 'palestrato' });
-        resolve(state, [{ t: 'trip', racerId: r.id, src: { kind: 'ability', racerId: r.id, abilityId: 'palestrato', text: 'crampi' } }]);
-        if (rc.ended) return;
+      if (!turn.endBase) {
+        if (isActive(r) && turn.usedLegs && r.mem.legsLastTurn) {
+          log(state, 'ability', `${racerLabel(state, r)} ha i crampi dopo due giorni di gambe.`, { racerId: r.id, abilityId: 'palestrato' });
+          resolve(state, [{ t: 'trip', racerId: r.id, src: { kind: 'ability', racerId: r.id, abilityId: 'palestrato', text: 'crampi' } }]);
+          if (rc.ended) return;
+        }
+        r.mem.legsLastTurn = turn.usedLegs;
+        turn.endBase = true;
       }
-      r.mem.legsLastTurn = turn.usedLegs;
-      if (isActive(r) && has(r, 'capostazione') && !r.mem.once.capostazione && !turn.isExtra) {
+      if (isActive(r) && runCustom(state, r, turn, 'turnEnd')) return;
+      if (rc.ended) return;
+      if (isActive(r) && has(r, 'capostazione') && !r.mem.once.capostazione && !turn.isExtra && !rc.extraNext) {
         ask(state, 'extra', r, 'Fischio di partenza: vuoi giocare subito un turno extra? (una volta per gara)', [
           { id: 'use', label: 'Turno extra adesso' },
           { id: 'skip', label: 'Non ora' },
@@ -377,6 +428,12 @@ export function answerRaceDecision(state: GameState, optionId: string): void {
         turn.usedLegs = true;
         log(state, 'ability', `${racerLabel(state, r)} non tira: giorno di gambe, 4 passi.`, { racerId: r.id, abilityId: 'palestrato' });
         turn.stage = 'move';
+      } else if (optionId.startsWith('custom:')) {
+        const def = customOf(r);
+        turn.subRule = Number(optionId.slice(7));
+        log(state, 'ability', `${racerLabel(state, r)} non tira il dado: usa «${def?.power ?? ''}».`, { racerId: r.id, abilityId: def?.id });
+        rc.lastRoll = { racerId: r.id, face: null, extra: null, distance: 0, note: `«${def?.power ?? ''}»` };
+        turn.stage = 'substitute';
       } else if (optionId === 'nap') {
         r.mem.rested = true;
         log(state, 'ability', `${racerLabel(state, r)} schiaccia un pisolino: resta fermo, il prossimo movimento varrà doppio.`, {
@@ -420,8 +477,111 @@ export function answerRaceDecision(state: GameState, optionId: string): void {
       finishTurn(state);
       break;
     }
+    case 'custom': {
+      const def = customOf(r);
+      const i = d.ruleIndex ?? -1;
+      const rule = def?.rules[i];
+      if (def && rule && optionId !== 'skip') {
+        const targets = optionId.startsWith('target:')
+          ? [getRacer(state, optionId.slice(7))]
+          : ruleTargets(state, r, rule, { face: turn.face });
+        applyRule(state, r, turn, def, i, rule, targets);
+      } else {
+        turn.cUsed = [...(turn.cUsed ?? []), i];
+      }
+      if (turn.stage === 'substitute') turn.stage = 'end';
+      break;
+    }
   }
   advance(state);
+}
+
+// ---------- Poteri personalizzati nel proprio turno ----------
+
+function askCustom(state: GameState, r: RaceRacer, ruleIndex: number, title: string, options: DecisionOption[]): void {
+  ask(state, 'custom', r, title, options);
+  if (state.decision) state.decision.ruleIndex = ruleIndex;
+}
+
+function targetOptions(state: GameState, rule: CustomRule, targets: RaceRacer[]): DecisionOption[] {
+  const verb: Record<string, string> = {
+    move: (rule.amount ?? 0) > 0 ? 'Fai avanzare' : 'Fai arretrare',
+    trip: 'Fai inciampare',
+    warpToMe: 'Chiama sulla tua casella',
+    warpToTarget: 'Raggiungi',
+    swap: 'Scambiati con',
+  };
+  return targets
+    .slice()
+    .sort((a, b) => b.pos - a.pos)
+    .map((t) => ({ id: `target:${t.id}`, label: `${verb[rule.effect] ?? 'Scegli'} ${racerLabel(state, t)}`, detail: `casella ${t.pos}`, targetId: t.id }));
+}
+
+/** Opzioni da proporre per una regola; null se è automatica, 'skip' se ora non cambierebbe nulla. */
+function customOptions(state: GameState, turn: TurnState, def: CustomBabboDef, rule: CustomRule, targets: RaceRacer[]): DecisionOption[] | null | 'skip' {
+  const face = turn.face;
+  const skip = (label: string): DecisionOption => ({ id: 'skip', label });
+  switch (rule.effect) {
+    case 'reroll':
+      if (face === null) return 'skip';
+      return [{ id: 'use', label: 'Ritira il dado', detail: 'Terrai il nuovo risultato' }, skip(`Tieni ${face}`)];
+    case 'flip':
+      if (face === null) return 'skip';
+      return [{ id: 'use', label: `Capovolgi il dado: ${face} → ${7 - face}` }, skip(`Tieni ${face}`)];
+    case 'setFace': {
+      const n = rule.amount ?? 6;
+      if (face === null || face === n) return 'skip';
+      return [{ id: 'use', label: `Trasforma il ${face} in ${n}` }, skip(`Tieni ${face}`)];
+    }
+  }
+  if (rule.who === 'chosen') return [...targetOptions(state, rule, targets), ...(rule.optional ? [skip('Non ora')] : [])];
+  if (rule.optional) return [{ id: 'use', label: `Usa «${def.power}»`, detail: describeRule(rule) }, skip('Non ora')];
+  return null;
+}
+
+/** Applica una regola del proprio turno (automatica o appena scelta dal giocatore). */
+function applyRule(state: GameState, r: RaceRacer, turn: TurnState, def: CustomBabboDef, i: number, rule: CustomRule, targets: RaceRacer[]): void {
+  turn.cUsed = [...(turn.cUsed ?? []), i];
+  consumeRule(state, r, def, i, rule);
+  const face = turn.face;
+  if (rule.effect === 'reroll') {
+    log(state, 'ability', `${racerLabel(state, r)} ritira il dado («${def.power}»).`, { racerId: r.id, abilityId: def.id });
+    doRoll(state, r, turn, true);
+    return;
+  }
+  if ((rule.effect === 'flip' || rule.effect === 'setFace') && face !== null) {
+    turn.face = rule.effect === 'flip' ? 7 - face : (rule.amount ?? 6);
+    log(state, 'ability', `${racerLabel(state, r)} cambia il dado: ${face} diventa ${turn.face} («${def.power}»).`, { racerId: r.id, abilityId: def.id });
+    return;
+  }
+  log(state, 'ability', `${racerLabel(state, r)} usa «${def.power}».`, { racerId: r.id, abilityId: def.id });
+  resolve(state, ruleEffects(r, def, rule, targets));
+}
+
+/** Regole personalizzate di un momento del proprio turno. Restituisce true se aspetta una scelta. */
+function runCustom(state: GameState, r: RaceRacer, turn: TurnState, trigger: CustomTrigger): boolean {
+  const def = customOf(r);
+  if (!def) return false;
+  const rc = race(state);
+  for (let i = turn.cIdx ?? 0; i < def.rules.length; i++) {
+    const rule = def.rules[i];
+    if (rule.when !== trigger || turn.cUsed?.includes(i)) continue;
+    const ctx = { face: turn.face };
+    if (!ruleReady(state, r, def, i, rule, ctx)) continue;
+    const targets = ruleTargets(state, r, rule, ctx);
+    if (needsTargets(rule) && targets.length === 0) continue;
+    const options = customOptions(state, turn, def, rule, targets);
+    if (options === 'skip') continue;
+    if (options) {
+      turn.cIdx = i + 1;
+      askCustom(state, r, i, `«${def.power}»: ${describeRule(rule)}`, options);
+      return true;
+    }
+    applyRule(state, r, turn, def, i, rule, targets);
+    if (rc.ended || !isActive(r)) break;
+  }
+  turn.cIdx = 0;
+  return false;
 }
 
 // ---------- Risolutore ----------
@@ -432,6 +592,8 @@ export function answerRaceDecision(state: GameState, optionId: string): void {
  */
 export function resolve(state: GameState, initial: Effect[]): void {
   const rc = race(state);
+  const outer = !rc.chain;
+  if (outer) rc.chain = {};
   const queue: Effect[] = initial.slice();
   let steps = 0;
   while (queue.length > 0) {
@@ -449,6 +611,7 @@ export function resolve(state: GameState, initial: Effect[]): void {
     const children = applyEffect(state, e);
     queue.unshift(...children);
   }
+  if (outer) delete rc.chain;
   checkRaceEnd(state);
 }
 
@@ -514,6 +677,8 @@ function applyEffect(state: GameState, e: Effect): Effect[] {
         log(state, 'trip', `${racerLabel(state, r)} è già inciampato.`, { racerId: r.id });
         return [];
       }
+      const instead = customWouldTrip(state, r, e.src);
+      if (instead) return instead;
       r.tripped = true;
       log(state, 'trip', `${racerLabel(state, r)} inciampa (${srcText(state, e.src, r.id)}): salterà il prossimo movimento.`, {
         racerId: r.id,
@@ -534,11 +699,38 @@ function applyEffect(state: GameState, e: Effect): Effect[] {
       }
       const applied = addPoints(state, e.playerId, e.delta, srcText(state, e.src), 'bonus', e.racerId);
       if (applied !== 0) {
-        log(state, 'points', `${getPlayer(state, e.playerId).name} ${applied > 0 ? '+' : ''}${applied} punto (${srcText(state, e.src)}).`, {
+        log(state, 'points', `${getPlayer(state, e.playerId).name} ${applied > 0 ? '+' : ''}${applied} ${Math.abs(applied) === 1 ? 'punto' : 'punti'} (${srcText(state, e.src)}).`, {
           racerId: e.racerId,
           abilityId: e.src.abilityId,
         });
       }
+      return [];
+    }
+    case 'swap': {
+      const a = getRacer(state, e.a);
+      const b = getRacer(state, e.b);
+      if (!isActive(a) || !isActive(b) || a.pos === b.pos) return [];
+      const back = a.pos > b.pos ? a : b;
+      if (has(back, 'valigione') && e.src.racerId !== back.id) {
+        log(state, 'ability', `${racerLabel(state, back)} non si sposta indietro: bagaglio pesante.`, { racerId: back.id, abilityId: 'valigione' });
+        return [];
+      }
+      const pa = a.pos;
+      a.pos = b.pos;
+      b.pos = pa;
+      log(state, 'move', `${racerLabel(state, a)} e ${racerLabel(state, b)} si scambiano di posto (${srcText(state, e.src, a.id)}): ora sono a ${a.pos} e ${b.pos}.`, {
+        racerId: a.id,
+        abilityId: e.src.abilityId,
+      });
+      return [...arrivalTriggers(state, a, e.src), ...arrivalTriggers(state, b, e.src)];
+    }
+    case 'extra': {
+      const r = getRacer(state, e.racerId);
+      const rc = race(state);
+      if (!isActive(r) || rc.extraNext) return [];
+      if (rc.turn?.isExtra && rc.turn.racerId === r.id) return [];
+      rc.extraNext = r.id;
+      log(state, 'ability', `${racerLabel(state, r)} si guadagna un turno extra (${srcText(state, e.src, r.id)}).`, { racerId: r.id, abilityId: e.src.abilityId });
       return [];
     }
   }
@@ -559,7 +751,7 @@ function doMove(state: GameState, r: RaceRacer, target: number, src: Src, main: 
     finishRacer(state, r);
     return finishTriggers(state, r);
   }
-  return [...arrivalTriggers(state, r, src), ...passTriggers(state, r, passed)];
+  return [...arrivalTriggers(state, r, src), ...passTriggers(state, r, passed, src)];
 }
 
 function finishRacer(state: GameState, r: RaceRacer): void {

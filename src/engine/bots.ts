@@ -2,6 +2,7 @@
 // La casualità dei bot deriva da un hash dello stato, separata dal PRNG della partita.
 import { getBabbo } from './babbi';
 import { activeRacers, getPlayer, getRacer, has, race } from './core';
+import { customOf, ruleTargets, ruleValue, syncGameBabbi } from './custom';
 import { getLegalCommands, pendingPlayers } from './game';
 import { hashInts, nextFloat } from './rng';
 import { cellAt, getTrack } from './tracks';
@@ -65,6 +66,24 @@ function chooseOption(state: GameState): string {
       return 'skip';
     }
     case 'action': {
+      // Mosse personalizzate al posto del tiro: conviene se valgono più di un tiro medio.
+      const own = customOf(r);
+      if (own) {
+        let best: string | null = null;
+        let bestValue = 3.5;
+        for (const id of ids.filter((x) => x.startsWith('custom:'))) {
+          const rule = own.rules[Number(id.slice(7))];
+          if (!rule) continue;
+          const targets = ruleTargets(state, r, rule, {});
+          const v =
+            rule.who === 'chosen' ? Math.max(0, ...targets.map((t) => ruleValue(r, rule, [t]))) : ruleValue(r, rule, targets);
+          if (v > bestValue) {
+            bestValue = v;
+            best = id;
+          }
+        }
+        if (best) return best;
+      }
       if (ids.includes('legs') && !r.mem.legsLastTurn) return 'legs';
       if (ids.includes('nap')) {
         const track = getTrack(rc.trackId);
@@ -86,11 +105,46 @@ function chooseOption(state: GameState): string {
     }
     case 'extra':
       return r.tripped ? 'skip' : 'use';
+    case 'custom':
+      return chooseCustom(state, r, d.ruleIndex ?? -1, ids);
   }
+}
+
+/** Scelte sui poteri personalizzati: dado, bersaglio o "usare / non usare". */
+function chooseCustom(state: GameState, r: RaceRacer, ruleIndex: number, ids: string[]): string {
+  const def = customOf(r);
+  const rule = def?.rules[ruleIndex];
+  const fallback = ids.includes('skip') ? 'skip' : ids[0];
+  if (!rule) return fallback;
+  const face = race(state).turn?.face ?? null;
+  if (rule.effect === 'reroll' && face !== null) {
+    const avg = [1, 2, 3, 4, 5, 6].reduce((s, f) => s + landingValue(state, r, f), 0) / 6;
+    return landingValue(state, r, face) < avg ? 'use' : 'skip';
+  }
+  if ((rule.effect === 'flip' || rule.effect === 'setFace') && face !== null) {
+    const alt = rule.effect === 'flip' ? 7 - face : (rule.amount ?? 6);
+    return landingValue(state, r, alt) > landingValue(state, r, face) ? 'use' : 'skip';
+  }
+  const targetIds = ids.filter((x) => x.startsWith('target:'));
+  if (targetIds.length > 0) {
+    let best = targetIds[0];
+    let bestValue = -Infinity;
+    for (const id of targetIds) {
+      const v = ruleValue(r, rule, [getRacer(state, id.slice(7))]);
+      if (v > bestValue) {
+        bestValue = v;
+        best = id;
+      }
+    }
+    return bestValue <= 0 && ids.includes('skip') ? 'skip' : best;
+  }
+  if (ids.includes('use')) return ruleValue(r, rule, ruleTargets(state, r, rule, { face })) > 0 ? 'use' : 'skip';
+  return fallback;
 }
 
 /** Comando che il bot vuole eseguire per il giocatore indicato, se tocca a lui. */
 export function botCommand(state: GameState, playerId: string): Command | null {
+  syncGameBabbi(state);
   const p = getPlayer(state, playerId);
   if (p.controller !== 'bot') return null;
   if (!pendingPlayers(state).includes(playerId)) return null;

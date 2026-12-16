@@ -1,6 +1,6 @@
 // Catalogo originale dei Babbi. Ogni abilityId coincide con l'id del Babbo
 // ed è gestito in abilities.ts; nessun Babbo è elencato senza handler e test.
-import type { BabboDef } from './types';
+import type { BabboDef, CustomBabboDef } from './types';
 
 const S = {
   light: '#f3cfb1',
@@ -276,12 +276,31 @@ export const BABBI: BabboDef[] = [
 
 const BY_ID = new Map(BABBI.map((b) => [b.id, b]));
 
+/**
+ * Babbi personalizzati della partita in corso. Il motore li riceve dallo stato
+ * (config.customBabbi) a ogni comando, tramite syncGameBabbi in custom.ts.
+ */
+const GAME_CUSTOM = new Map<string, CustomBabboDef>();
+
+export function setGameBabbi(defs: readonly CustomBabboDef[]): void {
+  GAME_CUSTOM.clear();
+  for (const d of defs) if (!BY_ID.has(d.id)) GAME_CUSTOM.set(d.id, d);
+}
+
+export function customDefOf(id: string): CustomBabboDef | null {
+  return GAME_CUSTOM.get(id) ?? null;
+}
+
+export function isBuiltInBabbo(id: string): boolean {
+  return BY_ID.has(id);
+}
+
 export function getBabbo(id: string): BabboDef {
-  const b = BY_ID.get(id);
+  const b = BY_ID.get(id) ?? GAME_CUSTOM.get(id);
   if (!b) throw new Error(`Babbo sconosciuto: ${id}`);
   return b;
 }
 
 export function hasBabbo(id: string): boolean {
-  return BY_ID.has(id);
+  return BY_ID.has(id) || GAME_CUSTOM.has(id);
 }

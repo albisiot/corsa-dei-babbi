@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { cleanLibrary, isLibraryFile, loadLibrary } from './persistence/library';
 import { isValidSave, loadLocal } from './persistence/storage';
 import type { SaveFile } from './persistence/storage';
 import { App } from './ui/App';
@@ -11,6 +12,12 @@ function pickSave(data: unknown): SaveFile | null {
   return loadLocal();
 }
 
+function pickLibrary(data: unknown) {
+  const hot = data && typeof data === 'object' ? (data as { library?: unknown }).library : undefined;
+  if (isLibraryFile(hot)) return cleanLibrary(hot.babbi);
+  return loadLibrary();
+}
+
 let started = false;
 function start(data: unknown) {
   if (started) return;
@@ -19,7 +26,7 @@ function start(data: unknown) {
   if (!el) return;
   createRoot(el).render(
     <StrictMode>
-      <App initial={pickSave(data)} />
+      <App initial={pickSave(data)} initialLibrary={pickLibrary(data)} />
     </StrictMode>,
   );
 }

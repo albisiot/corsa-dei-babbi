@@ -2,6 +2,17 @@
 // le mutazioni avvengono solo nel risolutore (race.ts), tranne i contatori "una volta per gara".
 import { getBabbo } from './babbi';
 import {
+  customArrival,
+  customFace,
+  customFinish,
+  customMoveMods,
+  customPass,
+  customTurnStart,
+  describeRule,
+  onceInChain,
+  substituteRules,
+} from './custom';
+import {
   abilityOf,
   activeRacers,
   has,
@@ -34,7 +45,11 @@ export type Effect =
       src: Src;
       racerId?: string;
       ifRacerAt?: { racerId: string; pos: number };
-    };
+    }
+  /** Scambio di posizione atomico (poteri personalizzati). */
+  | { t: 'swap'; a: string; b: string; src: Src }
+  /** Turno extra subito dopo quello in corso (poteri personalizzati). */
+  | { t: 'extra'; racerId: string; src: Src };
 
 function abilitySrc(r: RaceRacer, abilityId: string): Src {
   const b = getBabbo(abilityId);
@@ -95,6 +110,7 @@ export function turnStartEffects(state: GameState, r: RaceRacer): Effect[] {
   if (has(r, 'cane') && activeRacers(state).some((o) => o.id !== r.id && o.pos > r.pos)) {
     out.push({ t: 'move', racerId: r.id, delta: 1, src: abilitySrc(r, 'cane') });
   }
+  out.push(...customTurnStart(state, r));
   return out;
 }
 
@@ -181,7 +197,7 @@ export function applyPre(state: GameState, r: RaceRacer, turn: TurnState, option
   return [];
 }
 
-export function actionOptions(_state: GameState, r: RaceRacer): DecisionOption[] {
+export function actionOptions(state: GameState, r: RaceRacer): DecisionOption[] {
   const opts: DecisionOption[] = [{ id: 'roll', label: 'Tira il dado' }];
   if (has(r, 'palestrato')) {
     opts.push({
@@ -192,6 +208,9 @@ export function actionOptions(_state: GameState, r: RaceRacer): DecisionOption[]
   }
   if (has(r, 'divano') && !r.mem.rested) {
     opts.push({ id: 'nap', label: 'Pisolino', detail: 'Resti fermo, il prossimo movimento vale doppio' });
+  }
+  for (const s of substituteRules(state, r)) {
+    opts.push({ id: `custom:${s.index}`, label: `Usa «${s.def.power}»`, detail: describeRule(s.rule) });
   }
   return opts;
 }
@@ -258,13 +277,15 @@ export function faceTriggers(state: GameState, roller: RaceRacer, face: number):
     if (a.id !== roller.id && has(a, 'burlone') && face === 1 && roller.pos > a.pos) {
       out.push({ t: 'move', racerId: a.id, delta: 2, src: abilitySrc(a, 'burlone'), oncePerRound: 'burlone' });
     }
+    out.push(...customFace(state, a, roller, face));
   }
   return out;
 }
 
 export interface MainMove {
   base: number;
-  mods: { abilityId: string; racerId: string; delta: number; text: string }[];
+  /** `inBase`: il modificatore è già compreso nella base (dado minimo) o la moltiplica. */
+  mods: { abilityId: string; racerId: string; delta: number; text: string; inBase?: boolean }[];
   doubled: boolean;
   distance: number;
 }
@@ -273,6 +294,7 @@ export function computeMainMove(state: GameState, r: RaceRacer, turn: TurnState)
   const rc = race(state);
   const track = getTrack(rc.trackId);
   const mods: MainMove['mods'] = [];
+  const custom = customMoveMods(state, r, turn);
   let base: number;
   if (turn.substitute === 'legs') {
     base = 4;
@@ -281,7 +303,12 @@ export function computeMainMove(state: GameState, r: RaceRacer, turn: TurnState)
     base = face;
     if (has(r, 'pantofola')) {
       const nb = Math.max(3, face);
-      if (nb !== face) mods.push({ abilityId: 'pantofola', racerId: r.id, delta: nb - face, text: `il ${face} vale ${nb}` });
+      if (nb !== face) mods.push({ abilityId: 'pantofola', racerId: r.id, delta: nb - face, text: `il ${face} vale ${nb}`, inBase: true });
+      base = nb;
+    }
+    if (custom.minDie && base < custom.minDie.value) {
+      const nb = custom.minDie.value;
+      mods.push({ abilityId: custom.minDie.abilityId, racerId: r.id, delta: nb - base, text: `il ${base} vale ${nb}`, inBase: true });
       base = nb;
     }
     if (turn.extraRoll !== null) base += turn.extraRoll;
@@ -306,8 +333,13 @@ export function computeMainMove(state: GameState, r: RaceRacer, turn: TurnState)
     const right = (turn.parity === 'pari') === isEven;
     mods.push({ abilityId: 'ragioniere', racerId: r.id, delta: right ? 2 : -1, text: right ? 'indovinato, +2' : 'sbagliato, −1' });
   }
-  const additive = mods.filter((m) => m.abilityId !== 'pantofola').reduce((s, m) => s + m.delta, 0);
+  mods.push(...custom.steps);
+  const additive = mods.filter((m) => !m.inBase).reduce((s, m) => s + m.delta, 0);
   let total = base + additive;
+  if (custom.double) {
+    mods.push({ abilityId: custom.double.abilityId, racerId: r.id, delta: 0, text: 'passi raddoppiati', inBase: true });
+    total *= 2;
+  }
   const doubled = r.mem.rested;
   if (doubled) total = total * 2 + 1;
   return { base, mods, doubled, distance: Math.max(0, total) };
@@ -358,13 +390,14 @@ export function arrivalTriggers(state: GameState, r: RaceRacer, src: Src): Effec
           ifRacerAt: { racerId: r.id, pos: at },
           src: abilitySrc(a, 'barbecue'),
         });
-      } else if (ab === 'tassista' && src.abilityId !== 'tassista') {
+      } else if (ab === 'tassista' && src.abilityId !== 'tassista' && onceInChain(state, `tassista#${a.id}#${r.id}`)) {
         out.push({ t: 'move', racerId: r.id, delta: 2, ifAt: at, src: abilitySrc(a, 'tassista') });
         out.push({ t: 'move', racerId: a.id, delta: 2, ifAt: at, src: abilitySrc(a, 'tassista') });
       } else if (ab === 'karaoke') {
         out.push({ t: 'move', racerId: r.id, delta: -1, ifAt: at, src: abilitySrc(a, 'karaoke') });
       }
     }
+    out.push(...customArrival(state, a, r, at, src));
     if (a.id === r.id && ab === 'fotografo' && usesLeft(r, 'fotografo') > 0) {
       const company = actives.filter((o) => o.id !== r.id && o.pos === at).length;
       if (company >= 2) {
@@ -382,7 +415,7 @@ export function arrivalTriggers(state: GameState, r: RaceRacer, src: Src): Effec
   return out;
 }
 
-export function passTriggers(state: GameState, mover: RaceRacer, passed: RaceRacer[]): Effect[] {
+export function passTriggers(state: GameState, mover: RaceRacer, passed: RaceRacer[], src: Src): Effect[] {
   const out: Effect[] = [];
   const order = priorityOrder(state).map((x) => x.id);
   const sorted = passed.slice().sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
@@ -393,11 +426,16 @@ export function passTriggers(state: GameState, mover: RaceRacer, passed: RaceRac
     if (has(o, 'tifoso')) {
       out.push({ t: 'move', racerId: o.id, delta: 1, src: abilitySrc(o, 'tifoso'), oncePerRound: 'tifoso' });
     }
+    out.push(...customPass(state, mover, o, src));
   }
   return out;
 }
 
-/** Nessun potere reagisce attualmente agli arrivi; il punto di aggancio resta per i pack futuri. */
-export function finishTriggers(_state: GameState, _finisher: RaceRacer): Effect[] {
-  return [];
+/** Reazioni a chi taglia il traguardo (solo poteri personalizzati). */
+export function finishTriggers(state: GameState, finisher: RaceRacer): Effect[] {
+  const out: Effect[] = [];
+  for (const a of priorityOrder(state)) {
+    if (isActive(a)) out.push(...customFinish(state, a, finisher));
+  }
+  return out;
 }

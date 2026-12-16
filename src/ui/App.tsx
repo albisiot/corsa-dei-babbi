@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BABBI, createGame } from '../engine';
-import type { GameConfig, GameState, PlayerConfig } from '../engine';
+import { BABBI, createGame, syncGameBabbi } from '../engine';
+import type { CustomBabboDef, GameConfig, GameState, PlayerConfig } from '../engine';
+import { makeLibraryFile, saveLibrary } from '../persistence/library';
 import { DEFAULT_SETTINGS, makeSave, randomSeed, saveLocal } from '../persistence/storage';
 import type { SaveFile, Settings } from '../persistence/storage';
 import { Catalog, Rules } from './Catalog';
+import { Editor } from './Editor';
 import { GameScreen } from './GameScreen';
 import { Setup } from './Setup';
 import { BabboFace } from './Sprite';
 
-type Screen = 'home' | 'setup' | 'quick' | 'game' | 'catalog' | 'rules';
+type Screen = 'home' | 'setup' | 'quick' | 'game' | 'catalog' | 'rules' | 'editor';
 
 const HERO_LANES: { id: string; x: number }[] = [
   { id: 'natale', x: 78 },
@@ -31,12 +33,18 @@ declare global {
   }
 }
 
-export function App({ initial }: { initial: SaveFile | null }) {
-  const [game, setGameState] = useState<GameState | null>(initial?.game ?? null);
+export function App({ initial, initialLibrary }: { initial: SaveFile | null; initialLibrary: CustomBabboDef[] }) {
+  const [game, setGameState] = useState<GameState | null>(() => {
+    // La partita salvata porta con sé i suoi Babbi personalizzati: vanno registrati prima del primo disegno.
+    if (initial?.game) syncGameBabbi(initial.game);
+    return initial?.game ?? null;
+  });
+  const [library, setLibrary] = useState<CustomBabboDef[]>(initialLibrary);
   const [settings, setSettingsState] = useState<Settings>(initial?.settings ?? DEFAULT_SETTINGS);
   const [screen, setScreen] = useState<Screen>(initial?.game && initial.game.phase !== 'gameResults' ? 'game' : 'home');
   const [lastPlayers, setLastPlayers] = useState<PlayerConfig[] | null>(initial?.game?.config.players ?? null);
   const saveRef = useRef<SaveFile>(makeSave(game, settings));
+  const libraryRef = useRef(library);
 
   useEffect(() => {
     const save = makeSave(game, settings);
@@ -45,7 +53,12 @@ export function App({ initial }: { initial: SaveFile | null }) {
   }, [game, settings]);
 
   useEffect(() => {
-    window.claude?.hot?.snapshot?.(() => ({ save: saveRef.current }));
+    libraryRef.current = library;
+    saveLibrary(library);
+  }, [library]);
+
+  useEffect(() => {
+    window.claude?.hot?.snapshot?.(() => ({ save: saveRef.current, library: makeLibraryFile(libraryRef.current) }));
   }, []);
 
   useEffect(() => {
@@ -67,9 +80,19 @@ export function App({ initial }: { initial: SaveFile | null }) {
   };
 
   if (screen === 'setup' || screen === 'quick') {
-    return <Setup quick={screen === 'quick'} settings={settings} lastPlayers={lastPlayers} onStart={start} onBack={() => setScreen('home')} />;
+    return (
+      <Setup
+        quick={screen === 'quick'}
+        settings={settings}
+        lastPlayers={lastPlayers}
+        library={library}
+        onStart={start}
+        onBack={() => setScreen('home')}
+      />
+    );
   }
-  if (screen === 'catalog') return <Catalog onBack={() => setScreen('home')} />;
+  if (screen === 'catalog') return <Catalog library={library} onBack={() => setScreen('home')} />;
+  if (screen === 'editor') return <Editor library={library} onChange={setLibrary} onBack={() => setScreen('home')} />;
   if (screen === 'rules') return <Rules onBack={() => setScreen('home')} />;
   if (screen === 'game' && game) {
     return (
@@ -110,6 +133,9 @@ export function App({ initial }: { initial: SaveFile | null }) {
           <nav className="row-actions small">
             <button type="button" className="link" onClick={() => setScreen('catalog')}>
               Tutti i Babbi
+            </button>
+            <button type="button" className="link" onClick={() => setScreen('editor')}>
+              {library.length > 0 ? `I miei Babbi (${library.length})` : 'Crea i tuoi Babbi'}
             </button>
             <button type="button" className="link" onClick={() => setScreen('rules')}>
               Come si gioca

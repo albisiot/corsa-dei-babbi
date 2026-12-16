@@ -107,7 +107,8 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
   da un effetto si risolvono subito (in profondità), prima di quelli ancora in coda; ogni effetto
   ricontrolla le sue condizioni al momento dell'applicazione (es. "se è ancora su quella casella").
 - **Tassista**: non scatta per chi arriva già in taxi, altrimenti due Tassisti si rilancerebbero
-  all'infinito.
+  all'infinito. Inoltre ogni Tassista accompagna lo stesso passeggero al massimo una volta per
+  catena di effetti: con più Tassisti e una «fila alla cassa» la catena non può più ripetersi.
 - **Valigione**: è immune agli spostamenti indietro causati da altri Babbi o dalle caselle; i suoi
   stessi effetti possono farlo arretrare.
 - **Copione**: copia il potere del Babbo più avanti fra gli altri (se è lui in testa, copia chi
@@ -120,6 +121,37 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
 - **Limiti tecnici**: al massimo 400 effetti per singola azione (poi la catena si interrompe con un
   avviso nel registro) e 4000 turni per gara (poi la gara termina senza assegnare i posti residui).
   Nelle simulazioni nessuna gara ha mai raggiunto questi limiti.
+
+## 3b. Poteri personalizzati (editor)
+
+- **Formato**: ogni Babbo creato ha da 1 a 3 regole `quando / condizione / chi / effetto /
+  quantità / facoltativo / limite`. `normalizeRule` corregge ogni combinazione non ammessa e
+  `validateCustomBabbo` rifiuta quelle che non lo sono (anche nei file importati).
+- **Dove scattano**: le regole automatiche si agganciano agli stessi punti dei poteri del gioco
+  (inizio turno, dado, movimento, arrivi, sorpassi, traguardo) e seguono lo stesso ordine di
+  risoluzione. Quelle del proprio turno («prima di muoversi», «dopo il tiro», «alla fine del
+  turno») vengono chieste al giocatore se sono facoltative o hanno un bersaglio a scelta, dopo i
+  poteri del gioco della stessa fase. Le scelte sul dado non vengono proposte se non
+  cambierebbero nulla (es. trasformare un 6 in 6).
+- **Al posto del tiro**: compare come opzione accanto a «Tira il dado»; il turno finisce dopo
+  l'effetto, senza movimento principale.
+- **Anti-ciclo**: un potere personalizzato non reagisce agli spostamenti causati da sé stesso, e in
+  una stessa catena di effetti ogni regola scatta al massimo una volta per ciascun altro Babbo
+  coinvolto.
+- **Inizio gara**: «parte dalla casella N» è un posizionamento (come lo Smartphone), non un
+  movimento. Gli altri effetti d'inizio gara si risolvono subito dopo la preparazione.
+- **Turno extra**: si gioca subito dopo il turno in corso; non si concatena (un turno extra non ne
+  genera un altro per lo stesso Babbo) e, se ne è già previsto uno, il Capostazione non lo offre.
+- **Scambio di posto**: è atomico e fa scattare gli arrivi di entrambi; non sorpassa nessuno. Il
+  Valigione non può essere scambiato all'indietro da altri.
+- **«Quando dovrebbe inciampare»**: annulla l'inciampo e applica l'effetto alternativo (anche
+  nessuno). Un Babbo già inciampato resta inciampato.
+- **Copione**: copia anche i poteri personalizzati; i limiti d'uso restano legati a chi li usa.
+- **Partite salvate**: la configurazione della partita contiene una copia dei Babbi personalizzati,
+  così la partita resta giocabile e riproducibile anche se la libreria cambia.
+- **CPU**: valutano ogni regola con una stima in caselle (avanzare un avversario vale negativo,
+  un inciampo circa 3,5 caselle, un punto circa 3) e usano la forza 1–10 indicata nell'editor per
+  il draft.
 
 ## 4. Gara, punti e partita
 

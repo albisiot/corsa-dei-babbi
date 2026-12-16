@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { getBabbo } from '../engine';
-import type { Player, RaceRacer } from '../engine';
+import type { BabboDef, Player, RaceRacer } from '../engine';
 import { BabboFace } from './Sprite';
 
 export function BabboCard({
   babboId,
+  def,
   selected,
   onClick,
   badge,
@@ -12,18 +13,22 @@ export function BabboCard({
   disabled,
 }: {
   babboId: string;
+  /** Babbo da mostrare direttamente (libreria o anteprima), invece di cercarlo per id. */
+  def?: BabboDef;
   selected?: boolean;
   onClick?: () => void;
   badge?: ReactNode;
   compact?: boolean;
   disabled?: boolean;
 }) {
-  const b = getBabbo(babboId);
+  const b = def ?? getBabbo(babboId);
+  const mine = 'custom' in b;
   const body = (
     <>
       <div className="card-face">
-        <BabboFace babboId={babboId} size={compact ? 52 : 68} />
+        <BabboFace look={b.look} name={b.name} size={compact ? 52 : 68} />
         <span className={`cat cat-${b.category}`}>{b.category}</span>
+        {mine ? <span className="mine-tag">creato da te</span> : null}
       </div>
       <div className="card-text">
         <strong className="card-name">{b.name}</strong>

@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { BABBI, TRACKS, placePoints } from '../engine';
-import type { Category } from '../engine';
+import { BABBI, TRACKS, placePoints, withAutoText } from '../engine';
+import type { BabboDef, Category, CustomBabboDef } from '../engine';
 import { BabboCard } from './common';
 
 const CATEGORIES: Category[] = ['velocità', 'dadi', 'controllo', 'reazioni', 'punti', 'turno', 'copia'];
 
-export function Catalog({ onBack }: { onBack: () => void }) {
-  const [cat, setCat] = useState<Category | 'tutti'>('tutti');
+export function Catalog({ library, onBack }: { library: CustomBabboDef[]; onBack: () => void }) {
+  const [cat, setCat] = useState<Category | 'tutti' | 'miei'>('tutti');
   const [q, setQ] = useState('');
-  const list = BABBI.filter(
+  const all: BabboDef[] = [...BABBI, ...library.map(withAutoText)];
+  const list = all.filter(
     (b) =>
-      (cat === 'tutti' || b.category === cat) &&
+      (cat === 'tutti' || (cat === 'miei' ? 'custom' in b : b.category === cat)) &&
       (q.trim() === '' || `${b.name} ${b.power} ${b.text}`.toLowerCase().includes(q.trim().toLowerCase())),
   );
   return (
@@ -20,21 +21,21 @@ export function Catalog({ onBack }: { onBack: () => void }) {
           <button type="button" className="ghost" onClick={onBack}>
             ← Menu
           </button>
-          <h1>I {BABBI.length} Babbi</h1>
+          <h1>I {all.length} Babbi</h1>
         </div>
         <div className="filters">
           <input id="catalog-search" type="search" placeholder="Cerca un Babbo o un potere" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cerca" />
           <div className="chips" role="group" aria-label="Filtra per categoria">
-            {(['tutti', ...CATEGORIES] as const).map((c) => (
+            {(['tutti', ...CATEGORIES, ...(library.length > 0 ? (['miei'] as const) : [])] as const).map((c) => (
               <button key={c} type="button" className={cat === c ? 'on' : ''} aria-pressed={cat === c} onClick={() => setCat(c)}>
-                {c}
+                {c === 'miei' ? 'creati da te' : c}
               </button>
             ))}
           </div>
         </div>
         <div className="cards">
           {list.map((b) => (
-            <BabboCard key={b.id} babboId={b.id} />
+            <BabboCard key={b.id} babboId={b.id} def={b} />
           ))}
         </div>
         {list.length === 0 ? <p className="hint">Nessun Babbo corrisponde alla ricerca.</p> : null}

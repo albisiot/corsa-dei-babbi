@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  BABBI,
   DEFAULT_NAMES,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -12,10 +13,11 @@ import {
   seedFromString,
   validateConfig,
 } from '../engine';
-import type { Distribution, GameConfig, PlayerConfig } from '../engine';
+import type { CustomBabboDef, Distribution, GameConfig, PlayerConfig } from '../engine';
 import { randomSeed } from '../persistence/storage';
 import type { BotSpeed, Settings } from '../persistence/storage';
 import { Segmented } from './common';
+import { BabboFace } from './Sprite';
 
 function nextFreeColor(players: PlayerConfig[]): string {
   const used = new Set(players.map((p) => p.color));
@@ -34,12 +36,14 @@ export function Setup({
   quick,
   settings,
   lastPlayers,
+  library,
   onStart,
   onBack,
 }: {
   quick: boolean;
   settings: Settings;
   lastPlayers: PlayerConfig[] | null;
+  library: CustomBabboDef[];
   onStart: (config: GameConfig, settings: Settings) => void;
   onBack: () => void;
 }) {
@@ -51,6 +55,9 @@ export function Setup({
   const [secret, setSecret] = useState(settings.secretSelection);
   const [speed, setSpeed] = useState<BotSpeed>(settings.botSpeed);
   const [seedText, setSeedText] = useState('');
+  const [useBuiltIn, setUseBuiltIn] = useState(true);
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const included = library.filter((b) => !excluded.includes(b.id));
 
   const n = players.length;
   const setCount = (count: number) => {
@@ -86,6 +93,10 @@ export function Setup({
     trackIds,
     seed: seedText.trim() ? seedFromString(seedText.trim()) : 0,
   };
+  if (included.length > 0) config.customBabbi = included;
+  if (!useBuiltIn || included.length > 0) {
+    config.pool = [...(useBuiltIn ? BABBI.map((b) => b.id) : []), ...included.map((b) => b.id)];
+  }
   const start = () => {
     const seed = seedText.trim() ? config.seed : randomSeed();
     onStart({ ...config, seed }, { botSpeed: speed, secretSelection: secret });
@@ -222,6 +233,37 @@ export function Setup({
                 ]}
               />
             </div>
+            {library.length > 0 ? (
+              <fieldset className="pool">
+                <legend className="label">Babbi in gioco</legend>
+                <label className="check">
+                  <input type="checkbox" id="pool-builtin" checked={useBuiltIn} onChange={(e) => setUseBuiltIn(e.target.checked)} />
+                  I {BABBI.length} Babbi del gioco
+                </label>
+                <div className="pool-chips" role="group" aria-label="I tuoi Babbi">
+                  {library.map((b) => {
+                    const on = !excluded.includes(b.id);
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        className={`pool-chip${on ? ' on' : ''}`}
+                        aria-pressed={on}
+                        onClick={() => setExcluded((prev) => (on ? [...prev, b.id] : prev.filter((x) => x !== b.id)))}
+                        title={`${b.name}: ${b.power}`}
+                      >
+                        <BabboFace look={b.look} name={b.name} size={30} />
+                        <span>{b.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="hint">
+                  Nel mazzo: {(useBuiltIn ? BABBI.length : 0) + included.length} Babbi
+                  {included.length > 0 ? `, di cui ${included.length} creati da te` : ''}.
+                </p>
+              </fieldset>
+            ) : null}
             <details className="advanced">
               <summary>Opzioni avanzate</summary>
               <label className="field" htmlFor="seed">

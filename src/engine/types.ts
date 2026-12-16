@@ -21,8 +21,10 @@ export interface GameConfig {
   /** Una pista per gara. */
   trackIds: string[];
   seed: number;
-  /** Babbi ammessi nel mazzo (di default tutti). */
+  /** Babbi ammessi nel mazzo (di default tutti quelli del gioco). */
   pool?: string[];
+  /** Babbi creati nell'editor e usati in questa partita (copia fissata alla creazione). */
+  customBabbi?: CustomBabboDef[];
 }
 
 export interface Card {
@@ -82,7 +84,7 @@ export interface RaceRacer {
   mem: RacerMemory;
 }
 
-export type DecisionKind = 'pre' | 'action' | 'reroll' | 'post' | 'extra';
+export type DecisionKind = 'pre' | 'action' | 'reroll' | 'post' | 'extra' | 'custom';
 
 export interface DecisionOption {
   id: string;
@@ -99,9 +101,11 @@ export interface Decision {
   playerId: string;
   title: string;
   options: DecisionOption[];
+  /** Regola del potere personalizzato a cui si riferisce la scelta (solo kind 'custom'). */
+  ruleIndex?: number;
 }
 
-export type TurnStage = 'start' | 'pre' | 'action' | 'reroll' | 'post' | 'commit' | 'move' | 'end';
+export type TurnStage = 'start' | 'pre' | 'action' | 'substitute' | 'reroll' | 'post' | 'commit' | 'move' | 'end';
 
 export interface TurnState {
   racerId: string;
@@ -115,6 +119,14 @@ export interface TurnState {
   usedLegs: boolean;
   isExtra: boolean;
   postDone: boolean;
+  /** Poteri personalizzati: prossima regola da valutare nella fase corrente. */
+  cIdx?: number;
+  /** Poteri personalizzati: regole già usate (o rifiutate) in questo turno. */
+  cUsed?: number[];
+  /** Poteri personalizzati: regola scelta al posto del tiro. */
+  subRule?: number;
+  /** Fine turno: effetti fissi (crampi) già applicati. */
+  endBase?: boolean;
 }
 
 export interface RaceState {
@@ -136,6 +148,8 @@ export interface RaceState {
   ended: boolean;
   endReason: string | null;
   startPlayerId: string;
+  /** Reazioni personalizzate già scattate nella catena di effetti in corso (anti-ciclo). */
+  chain?: Record<string, true>;
 }
 
 export type LogKind =
@@ -262,6 +276,97 @@ export interface BabboDef {
   /** Valutazione indicativa per i bot (1-10). */
   rating: number;
   look: BabboLook;
+}
+
+// ---- Poteri personalizzati (editor) ----
+
+/** Quando scatta la regola. */
+export type CustomTrigger =
+  | 'raceStart'
+  | 'turnStart'
+  | 'beforeMove'
+  | 'insteadOfRoll'
+  | 'afterRoll'
+  | 'ownMove'
+  | 'othersMove'
+  | 'ownFace'
+  | 'otherFace'
+  | 'stops'
+  | 'otherStopsHere'
+  | 'passes'
+  | 'passed'
+  | 'otherFinishes'
+  | 'turnEnd'
+  | 'wouldTrip';
+
+/** Condizione, valutata dal punto di vista del Babbo che ha il potere. */
+export type CustomCondition =
+  | 'always'
+  | 'isLast'
+  | 'isLeader'
+  | 'someoneAhead'
+  | 'firstHalf'
+  | 'secondHalf'
+  | 'sharesCell'
+  | 'alone'
+  | 'groupAtLeast'
+  | 'faceIs'
+  | 'faceAtMost'
+  | 'faceAtLeast'
+  | 'otherAhead'
+  | 'otherBehind'
+  | 'otherSameCell';
+
+/** Chi subisce l'effetto. */
+export type CustomTarget =
+  | 'self'
+  | 'trigger'
+  | 'chosen'
+  | 'allOthers'
+  | 'sameCell'
+  | 'aheadWithin'
+  | 'behindWithin'
+  | 'leader'
+  | 'last'
+  | 'nearestAhead'
+  | 'nearestBehind';
+
+/** Che cosa succede. */
+export type CustomEffect =
+  | 'move'
+  | 'trip'
+  | 'points'
+  | 'warpToMe'
+  | 'warpToTarget'
+  | 'swap'
+  | 'extraTurn'
+  | 'steps'
+  | 'minDie'
+  | 'double'
+  | 'reroll'
+  | 'flip'
+  | 'setFace'
+  | 'none';
+
+export interface CustomRule {
+  when: CustomTrigger;
+  cond: CustomCondition;
+  condValue?: number;
+  who: CustomTarget;
+  /** Caselle per "davanti/dietro entro N". */
+  range?: number;
+  effect: CustomEffect;
+  amount?: number;
+  /** Nel proprio turno: il giocatore può scegliere se usarla. */
+  optional?: boolean;
+  limit: 'always' | 'perRound' | 'perRace';
+  limitCount?: number;
+}
+
+export interface CustomBabboDef extends BabboDef {
+  custom: true;
+  /** Da 1 a 3 regole, valutate nell'ordine. */
+  rules: CustomRule[];
 }
 
 export type CellKind = 'normal' | 'arrow' | 'trip' | 'star';
