@@ -1,7 +1,8 @@
 // Bot "semplice": usa la stessa API dei giocatori umani e solo informazioni pubbliche.
 // La casualità dei bot deriva da un hash dello stato, separata dal PRNG della partita.
 import { getBabbo } from './babbi';
-import { activeRacers, getPlayer, getRacer, has, race } from './core';
+import { condominioTargets, rimorchioCell } from './abilities';
+import { abilityOf, activeRacers, getPlayer, getRacer, has, race } from './core';
 import { customOf, ruleTargets, ruleValue, syncGameBabbi } from './custom';
 import { getLegalCommands, pendingPlayers } from './game';
 import { hashInts, nextFloat } from './rng';
@@ -48,6 +49,26 @@ function chooseOption(state: GameState): string {
   switch (d.kind) {
     case 'pre': {
       if (ids.includes('pari')) return nextFloat(rnd) < 0.5 ? 'pari' : 'dispari';
+      const ab = abilityOf(r);
+      const rivals = activeRacers(state).filter((o) => o.ownerId !== r.ownerId);
+      if (ab === 'rimorchio') {
+        const to = rimorchioCell(state, r);
+        return to !== null && landingValue(state, r, to - r.pos) - r.pos >= 3 ? 'use' : 'skip';
+      }
+      if (ab === 'condominio') {
+        // Conviene se nel complesso toglie ai rivali più di un paio di turni.
+        const gain = condominioTargets(state, r).reduce((s, o) => s + (o.ownerId === r.ownerId ? -1 : 1) * (o.pos - r.pos + 3.5), 0);
+        return gain >= 6 ? 'use' : 'skip';
+      }
+      if (ab === 'giardiniere') return rivals.some((o) => o.pos > r.pos && o.pos <= r.pos + 3) ? 'use' : 'skip';
+      if (ab === 'parcheggio') {
+        const best = rivals.filter((o) => ids.includes(`swap:${o.id}`)).sort((a, b) => b.pos - a.pos)[0];
+        return best && best.pos - r.pos >= 4 ? `swap:${best.id}` : 'skip';
+      }
+      if (ab === 'invidioso') {
+        const best = rivals.find((o) => ids.includes(`trip:${o.id}`));
+        return best && best.pos >= 8 ? `trip:${best.id}` : 'skip';
+      }
       if (ids.includes('use')) {
         // Cuoco: conviene se richiama almeno un avversario.
         const opponents = activeRacers(state).filter(
@@ -85,6 +106,7 @@ function chooseOption(state: GameState): string {
         if (best) return best;
       }
       if (ids.includes('legs') && !r.mem.legsLastTurn) return 'legs';
+      if (ids.includes('fungo')) return 'fungo';
       if (ids.includes('nap')) {
         const track = getTrack(rc.trackId);
         if (r.pos < track.finishIndex - 12 && nextFloat(rnd) < 0.3) return 'nap';
@@ -99,6 +121,14 @@ function chooseOption(state: GameState): string {
     }
     case 'post': {
       const face = turn?.face ?? 3;
+      if (ids.includes('push')) {
+        // Rischia finché il guadagno medio supera passi persi e inciampo.
+        const sum = face + (turn?.extraRoll ?? 0);
+        const last = turn?.lastPush ?? face;
+        const win = (6 - last) / 6;
+        if (r.pos + sum >= getTrack(rc.trackId).finishIndex) return 'keep';
+        return win * ((last + 7) / 2) > (1 - win) * (sum + 3.5) ? 'push' : 'keep';
+      }
       const alt = ids.includes('flip') ? 7 - face : (rc.lastFace?.face ?? face);
       const useId = ids.includes('flip') ? 'flip' : 'swap';
       return landingValue(state, r, alt) > landingValue(state, r, face) ? useId : 'keep';

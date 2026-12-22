@@ -70,6 +70,8 @@ export interface RacerMemory {
   lastRound: Record<string, number>;
   legsLastTurn: boolean;
   rested: boolean;
+  /** Motorini guidati (Babbo Motorino, o chi glieli ha portati via). */
+  scooters?: number;
 }
 
 export interface RaceRacer {
@@ -118,7 +120,14 @@ export interface TurnState {
   /** Il dado del movimento vale il doppio (scelta sul dado di un potere personalizzato). */
   dieDoubled?: boolean;
   rerollsLeft: number;
-  substitute: 'legs' | null;
+  /** Movimento scelto al posto del dado: 4 passi (Palestrato) o 5 (Fungaiolo). */
+  substitute: 'legs' | 'fungo' | null;
+  /** Pattinatore: si muove da inciampato. */
+  sliding?: boolean;
+  /** Fenomeno: ultimo dado aggiunto. */
+  lastPush?: number;
+  /** Fenomeno: ha esagerato e perde il movimento. */
+  bust?: boolean;
   parity: 'pari' | 'dispari' | null;
   usedLegs: boolean;
   isExtra: boolean;

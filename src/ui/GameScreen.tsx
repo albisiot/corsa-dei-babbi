@@ -401,6 +401,7 @@ export function Race({ game, dispatch, paused }: { game: GameState; dispatch: Di
                     <span className="st-pos">
                       {r.place !== null ? <b className="medal">{r.place}°</b> : r.status === 'finished' ? 'arrivato' : r.pos}
                       {r.tripped ? <em className="tag-trip">inciampato</em> : null}
+                      {r.mem.scooters && r.status === 'active' ? <em className="tag-nap">in motorino</em> : null}
                       {r.mem.rested ? <em className="tag-nap">riposato</em> : null}
                     </span>
                   </li>

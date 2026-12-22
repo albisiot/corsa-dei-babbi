@@ -16,7 +16,7 @@ import {
 import { getTrack } from './tracks';
 import type { Card, Command, CommandResult, GameConfig, GameState, Player } from './types';
 
-export const RULESET_VERSION = 'babbi-1.0';
+export const RULESET_VERSION = 'babbi-1.1';
 export const SCHEMA_VERSION = 1 as const;
 
 export function validateConfig(config: GameConfig): string[] {

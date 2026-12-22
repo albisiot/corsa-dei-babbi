@@ -1,6 +1,6 @@
 # Stato del progetto
 
-Ultimo aggiornamento: 16 dicembre 2026 · ruleset `babbi-1.0` · versione 0.1.0
+Ultimo aggiornamento: 22 dicembre 2026 · ruleset `babbi-1.1` · versione 0.1.0
 
 ## In sintesi
 
@@ -19,7 +19,7 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
 | Draft a serpentina e distribuzione casuale | fatto | variante doppia a 3 inclusa |
 | Selezione segreta con passaggio del dispositivo | fatto | schermata solo con almeno 2 umani |
 | Gara: fasi del turno, coda effetti, sorpassi, caselle speciali, limiti anti-ciclo | fatto | |
-| Poteri | fatto (28 originali) | deviazione: non i 36 archetipi, vedi `RULES_DECISIONS.md` §1 |
+| Poteri | fatto (54 originali: 28 iniziali + 26 ispirati all'espansione) | deviazione: non i 36 archetipi, vedi `RULES_DECISIONS.md` §1 |
 | Punteggi, podio scalabile, pareggi, primo giocatore della gara dopo | fatto | |
 | CPU | fatto | solo informazioni pubbliche, velocità regolabile, pausa |
 | Salvataggio automatico e ripresa | fatto | `localStorage`, versione di schema e ruleset |
@@ -40,7 +40,7 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
 
 ## Test automatici
 
-`npm test`: 164 test in 8 file, tutti verdi.
+`npm test`: 224 test in 9 file, tutti verdi.
 
 - `src/engine/rules.test.ts`: punteggi e posti a premio, ordini del draft, mazzo a 20 giocatori,
   validazione della configurazione e delle piste, movimenti, caselle, sorpassi, fine gara, pareggi,
@@ -48,6 +48,8 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
   gara rapida, determinismo, salvataggio e ripresa.
 - `src/engine/abilities.test.ts`: ogni Babbo del catalogo ha un handler, e per ciascuno dei 28
   c'è almeno un caso in cui il potere scatta e uno in cui non deve scattare.
+- `src/engine/abilities.espansione.test.ts`: lo stesso per i 26 Babbi del secondo gruppo, più la catena
+  Automobilista–Karaoke–scorciatoia.
 - `src/engine/simulation.test.ts`: 90 campionati CPU (3–8 giocatori, 360 gare); fallisce se una
   gara si blocca o se un Babbo vince più del 60% delle gare.
 - `src/engine/custom.test.ts`: correzione e descrizione delle regole, validazione, ogni momento

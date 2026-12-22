@@ -12,5 +12,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // I campionati CPU da 20 giocatori durano qualche secondo, di più su computer lenti.
+    testTimeout: 30000,
   },
 }));

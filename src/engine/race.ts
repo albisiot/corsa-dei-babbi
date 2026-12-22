@@ -4,6 +4,7 @@ import {
   applyPost,
   applyPre,
   arrivalTriggers,
+  championOf,
   computeMainMove,
   faceTriggers,
   finishTriggers,
@@ -34,6 +35,7 @@ import {
   ruleTargets,
 } from './custom';
 import {
+  abilityOf,
   activeRacers,
   addPoints,
   drawDie,
@@ -43,6 +45,7 @@ import {
   isActive,
   log,
   playerTotal,
+  priorityOrder,
   race,
   racerLabel,
 } from './core';
@@ -267,6 +270,11 @@ function stepTurn(state: GameState, turn: TurnState): void {
         turn.stage = 'end';
         return;
       }
+      if (r.tripped && has(r, 'pattinatore')) {
+        r.tripped = false;
+        turn.sliding = true;
+        log(state, 'ability', `${racerLabel(state, r)} si rialza con una piroetta e riparte.`, { racerId: r.id, abilityId: 'pattinatore' });
+      }
       if (r.tripped) {
         r.tripped = false;
         r.mem.legsLastTurn = false;
@@ -348,20 +356,23 @@ function stepTurn(state: GameState, turn: TurnState): void {
       }
       const parts: string[] = [];
       if (turn.substitute === 'legs') parts.push('4 passi senza dado');
+      else if (turn.substitute === 'fungo') parts.push('5 passi senza dado');
       else parts.push(`dado ${turn.face}${turn.dieDoubled ? ' ×2' : ''}${turn.extraRoll !== null ? ` + ${turn.extraRoll}` : ''}`);
-      log(state, 'move', `${racerLabel(state, r)}: ${parts.join('')} → ${mm.distance} ${mm.distance === 1 ? 'passo' : 'passi'}.`, {
+      log(state, 'move', `${racerLabel(state, r)}: ${parts.join('')} → ${mm.distance} ${mm.distance === 1 ? 'passo' : 'passi'}${mm.reverse ? ' all\'indietro' : ''}.`, {
         racerId: r.id,
       });
       rc.lastRoll = {
         racerId: r.id,
-        face: turn.substitute === 'legs' ? null : turn.face,
+        face: turn.substitute ? null : turn.face,
         extra: turn.extraRoll,
         distance: mm.distance,
-        note: turn.substitute === 'legs' ? 'Giorno di gambe: 4 passi' : '',
+        note: turn.substitute === 'legs' ? 'Giorno di gambe: 4 passi' : turn.substitute === 'fungo' ? 'Posto segreto: 5 passi' : mm.reverse ? 'All\'indietro!' : '',
       };
       if (mm.distance > 0) {
         resolve(state, [
-          { t: 'move', racerId: r.id, delta: mm.distance, main: true, src: { kind: 'main', racerId: r.id, text: 'movimento' } },
+          mm.reverse
+            ? { t: 'move', racerId: r.id, delta: -mm.distance, src: mm.reverse }
+            : { t: 'move', racerId: r.id, delta: mm.distance, main: true, src: { kind: 'main', racerId: r.id, text: 'movimento' } },
         ]);
       }
       turn.stage = 'end';
@@ -377,6 +388,9 @@ function stepTurn(state: GameState, turn: TurnState): void {
         }
         r.mem.legsLastTurn = turn.usedLegs;
         turn.endBase = true;
+        if (has(r, 'tallonatore') && activeRacers(state).some((o) => o.pos === r.pos + 1)) {
+          resolve(state, [{ t: 'extra', racerId: r.id, src: { kind: 'ability', racerId: r.id, abilityId: 'tallonatore', text: getBabbo('tallonatore').power } }]);
+        }
       }
       if (isActive(r) && runCustom(state, r, turn, 'turnEnd')) return;
       if (rc.ended) return;
@@ -400,9 +414,30 @@ function mainDie(state: GameState): number {
 }
 
 function doRoll(state: GameState, r: RaceRacer, turn: TurnState, again: boolean): void {
-  turn.face = mainDie(state);
   turn.extraRoll = null;
+  if (has(r, 'bussolotto')) {
+    const d = [mainDie(state), mainDie(state), mainDie(state)].sort((a, b) => a - b);
+    // Ordinati: se c'è una coppia, il dado di mezzo ne fa parte.
+    const pair = d[1] === d[0] || d[1] === d[2];
+    turn.face = pair ? d[1] : d[0];
+    turn.dieDoubled = pair;
+    log(state, 'roll', `${racerLabel(state, r)} tira tre dadi: ${d.join(', ')}.`, { racerId: r.id });
+    log(state, 'ability', pair ? `Tre dadi al bar: coppia di ${d[1]}, vale doppio!` : `Tre dadi al bar: niente coppia, vale il più basso (${d[0]}).`, {
+      racerId: r.id,
+      abilityId: 'bussolotto',
+    });
+    return;
+  }
+  turn.face = mainDie(state);
   log(state, 'roll', `${racerLabel(state, r)} ${again ? 'ritira' : 'tira'}: ${turn.face}.`, { racerId: r.id });
+  for (const g of priorityOrder(state)) {
+    if (turn.face !== 6) break;
+    if (g.id === r.id || !has(g, 'guastafeste')) continue;
+    turn.face = mainDie(state);
+    log(state, 'ability', `${racerLabel(state, g)}: «Così non vale!» Il 6 si ritira: ${turn.face}.`, { racerId: g.id, abilityId: 'guastafeste' });
+    resolve(state, [{ t: 'move', racerId: g.id, delta: 1, src: { kind: 'ability', racerId: g.id, abilityId: 'guastafeste', text: getBabbo('guastafeste').power }, oncePerRound: 'guastafeste' }]);
+    if (race(state).ended) return;
+  }
   if (has(r, 'golfista') && turn.face === 6) {
     turn.extraRoll = mainDie(state);
     log(state, 'ability', `Drive potente! Secondo tiro: ${turn.extraRoll}.`, { racerId: r.id, abilityId: 'golfista' });
@@ -429,6 +464,10 @@ export function answerRaceDecision(state: GameState, optionId: string): void {
         turn.substitute = 'legs';
         turn.usedLegs = true;
         log(state, 'ability', `${racerLabel(state, r)} non tira: giorno di gambe, 4 passi.`, { racerId: r.id, abilityId: 'palestrato' });
+        turn.stage = 'move';
+      } else if (optionId === 'fungo') {
+        turn.substitute = 'fungo';
+        log(state, 'ability', `${racerLabel(state, r)} non tira: taglia per il posto segreto, 5 passi.`, { racerId: r.id, abilityId: 'fungaiolo' });
         turn.stage = 'move';
       } else if (optionId.startsWith('custom:')) {
         const def = customOf(r);
@@ -466,6 +505,8 @@ export function answerRaceDecision(state: GameState, optionId: string): void {
     }
     case 'post': {
       applyPost(state, r, turn, optionId);
+      // Il Fenomeno può continuare finché gli va bene.
+      if (optionId === 'push' && !turn.bust) break;
       turn.postDone = true;
       turn.stage = 'commit';
       break;
@@ -770,6 +811,37 @@ function applyEffect(state: GameState, e: Effect): Effect[] {
       });
       return [];
     }
+    case 'toll': {
+      const guest = getRacer(state, e.guest);
+      const host = getRacer(state, e.host);
+      if (!isActive(guest) || guest.pos !== e.at) return [];
+      const paid = -addPoints(state, guest.ownerId, -1, srcText(state, e.src), 'bonus', host.id);
+      if (paid <= 0) return [{ t: 'trip', racerId: guest.id, src: e.src, ifAt: e.at }];
+      addPoints(state, host.ownerId, paid, srcText(state, e.src), 'bonus', host.id);
+      log(state, 'points', `${getPlayer(state, guest.ownerId).name} paga 1 punto a ${getPlayer(state, host.ownerId).name} (${srcText(state, e.src)}).`, {
+        racerId: host.id,
+        abilityId: e.src.abilityId,
+      });
+      return [];
+    }
+    case 'scooter': {
+      const from = getRacer(state, e.from);
+      const to = getRacer(state, e.to);
+      if (!from.mem.scooters || !isActive(to) || from.pos !== e.at || to.pos !== e.at) return [];
+      to.mem.scooters = (to.mem.scooters ?? 0) + from.mem.scooters;
+      from.mem.scooters = 0;
+      log(state, 'ability', `${racerLabel(state, to)} porta via il motorino a ${racerLabel(state, from)}.`, { racerId: to.id, abilityId: 'motorino' });
+      return [];
+    }
+    case 'stop': {
+      const r = getRacer(state, e.racerId);
+      const rc = race(state);
+      addPoints(state, r.ownerId, 3, srcText(state, e.src), 'bonus', r.id);
+      log(state, 'ability', `${racerLabel(state, r)} si porta via il pallone: gara finita, +3 punti!`, { racerId: r.id, abilityId: 'pallone' });
+      rc.ended = true;
+      rc.endReason = 'Babbo Pallone è andato a casa col pallone: i posti rimasti non si assegnano.';
+      return [];
+    }
     case 'extra': {
       const r = getRacer(state, e.racerId);
       const rc = race(state);
@@ -809,6 +881,13 @@ function finishRacer(state: GameState, r: RaceRacer): void {
     rc.podium.push(r.id);
     r.place = rc.podium.length;
     log(state, 'finish', `${racerLabel(state, r)} taglia il traguardo: ${r.place}° posto!`, { racerId: r.id });
+    if (r.place === 1) {
+      for (const a of activeRacers(state)) {
+        if (!has(a, 'allenatore') || championOf(state, a, r.id)?.id !== r.id) continue;
+        addPoints(state, a.ownerId, 3, 'Babbo Allenatore: il suo campione ha vinto', 'bonus', a.id);
+        log(state, 'ability', `${racerLabel(state, a)} festeggia il suo campione: +3 punti.`, { racerId: a.id, abilityId: 'allenatore' });
+      }
+    }
   } else {
     log(state, 'finish', `${racerLabel(state, r)} taglia il traguardo.`, { racerId: r.id });
   }
@@ -852,6 +931,11 @@ function endRace(state: GameState): void {
     addPoints(state, r.ownerId, pts[i], `${i + 1}° posto nella gara ${rc.index + 1}`, 'place', rid);
     return { racerId: rid, babboId: r.babboId, playerId: r.ownerId, place: i + 1, points: pts[i] };
   });
+  for (const r of activeRacers(state)) {
+    if (abilityOf(r) !== 'passeggiata' || r.pos > getTrack(rc.trackId).secondCornerIndex) continue;
+    addPoints(state, r.ownerId, 4, 'Babbo Passeggiata: se l\'è presa comoda', 'bonus', r.id);
+    log(state, 'ability', `${racerLabel(state, r)} se l'è presa comoda: +4 punti.`, { racerId: r.id, abilityId: 'passeggiata' });
+  }
   const bonus: Record<string, number> = {};
   for (const p of state.players) {
     bonus[p.id] = state.ledger

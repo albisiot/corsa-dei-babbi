@@ -1,6 +1,6 @@
 # Decisioni di regolamento
 
-Ruleset: `babbi-1.0` (costante `RULESET_VERSION` in `src/engine/game.ts`). Ogni modifica che
+Ruleset: `babbi-1.1` (costante `RULESET_VERSION` in `src/engine/game.ts`). Ogni modifica che
 cambia l'esito di una partita a parità di seme deve aumentare questa versione: i salvataggi di una
 versione diversa vengono ignorati.
 
@@ -19,7 +19,7 @@ proposito.
   zero con le stesse famiglie di meccaniche (dadi, velocità, controllo, reazioni, punti, turno,
   copia). È quindi una deviazione esplicita dal requisito "P0 = 36 archetipi" e dai test
   T05–T10, T12–T22, T30, T33–T35, che parlano di archetipi specifici: al loro posto ci sono test
-  positivi e negativi per ciascuno dei 28 poteri (`src/engine/abilities.test.ts`).
+  positivi e negativi per ciascuno dei poteri (`src/engine/abilities.test.ts`).
 - **Grafica**: i Babbi sono disegnati in SVG dal codice (`src/ui/Sprite.tsx`), niente emoji,
   immagini esterne o asset di terzi. Font: Lilita One e Nunito (Google Fonts, licenza OFL).
 
@@ -56,6 +56,63 @@ proposito.
 | Babbo col Cane | Il cane tira | velocità | All'inizio di ogni suo turno, se c'è qualcuno davanti, avanza di 1 (anche se inciampato). |
 | Babbo Karaoke | Stonato | controllo | Chi si ferma sulla sua casella (escluso il via) arretra di 1. |
 
+### 1b. Secondo gruppo: 26 Babbi (ruleset 1.1)
+
+Prendono spunto dalle meccaniche dell'espansione Second Wind, con nomi, testi e numeri originali.
+Dieci spunti sono rimasti fuori perché chiedono regole che il gioco non ha: eliminazione di un
+Babbo, scelte segrete fra due giocatori, reazioni facoltative fuori turno, scambio di
+proprietario, Babbi supplementari nelle gare dopo, copia o annullamento dei poteri altrui.
+
+| Babbo | Potere | Tipo | Effetto |
+|---|---|---|---|
+| Babbo Retromarcia | Marcia sbagliata | velocità | Se è ultimo da solo il suo dado vale il triplo; se è in testa da solo innesca la retromarcia e si muove all'indietro. |
+| Babbo Parcheggio | Quel posto è mio | controllo | Una volta per gara, prima di muoversi, può scambiarsi di posto con un Babbo fino a 6 caselle davanti a lui. |
+| Babbo Passeggiata | Senza fretta | punti | Ha −1 passo al movimento principale, ma se la gara finisce e lui non ha superato la seconda curva guadagna 4 punti. |
+| Babbo Motorino | Me lo presti? | velocità | Parte in sella a un motorino: +2 passi al movimento principale. Chi si ferma sulla casella di chi guida (escluso il via) glielo porta via, bonus compreso. |
+| Babbo Tallonatore | Fiato sul collo | turno | Se finisce il suo turno esattamente 1 casella dietro a un altro Babbo, gioca un turno extra. Il turno extra non ne dà un altro. |
+| Babbo Affittacamere | Tassa di soggiorno | punti | Chi si ferma sulla sua casella (escluso il via) gli deve 1 punto. Se il giocatore non ne ha, il Babbo appena arrivato inciampa. |
+| Babbo Deltaplano | Troppo in alto | velocità | Ha +3 passi al movimento principale, ma se il suo dado finale è 6 precipita: resta fermo e inciampa. |
+| Babbo Invidioso | L'erba del vicino | controllo | Fino a 2 volte per gara, prima di muoversi, può far inciampare il Babbo in testa, se è davanti a lui. |
+| Babbo Condominio | Assemblea straordinaria | controllo | Una volta per gara, prima di muoversi (non dal via), convoca sulla sua casella tutti i Babbi entro 5 caselle, davanti e dietro: arrivano e inciampano. |
+| Babbo Vigile | Senso vietato | controllo | Quando un altro Babbo ha 3 come dado finale, si muove all'indietro. |
+| Babbo Tombola | Ogni numero un premio | dadi | Oltre a muoversi, in base al dado finale: 1: niente. 2: guadagna 1 punto. 3: chi è più avanti tra gli altri inciampa. 4: turno extra. 5: chi è più avanti tra gli altri arretra di 2. 6: inciampa lui dopo il movimento. I Babbi al via non subiscono nulla. |
+| Babbo Fungaiolo | Il posto segreto | velocità | Se nessun altro Babbo è sulla sua casella o a 1 casella di distanza, può muoversi di 5 passi senza tirare. |
+| Babbo Bussolotto | Tre dadi al bar | dadi | Tira tre dadi: se almeno due sono uguali si muove del doppio di quel numero, altrimenti usa il più basso. |
+| Babbo Cognato | Anch'io, anch'io! | reazioni | Quando un altro Babbo ha tirato, tira anche lui: se esce lo stesso numero avanza di 2. Al massimo una volta per giro. |
+| Babbo Raccomandato | Conosce qualcuno | velocità | Parte dalla casella 4 invece che dal via. |
+| Babbo Rimonta | Adesso li prendo | velocità | +1 passo al movimento principale ogni 2 Babbi davanti a lui, fino a un massimo di +2. |
+| Babbo Guastafeste | Così non vale! | reazioni | Quando un altro Babbo tira un 6 per muoversi, lo costringe a ritirare (una volta per tiro) e avanza di 1, al massimo una volta per giro. Non vale per chi tira tre dadi. |
+| Babbo Pattinatore | Scivolata artistica | reazioni | Quando un altro Babbo lo sorpassa, inciampa. Ma se è inciampato non salta il turno: si rialza, tira lo stesso e ha +1 passo. |
+| Babbo Fenomeno | Guardate, senza mani! | dadi | Dopo il tiro può aggiungere altri dadi, uno alla volta, finché ognuno è più alto del precedente. Se uno è uguale o più basso, resta fermo e inciampa. |
+| Babbo Rimorchio | Gancio traino | velocità | Fino a 3 volte per gara, prima di muoversi, può agganciarsi al Babbo più vicino davanti a lui: si sposta sulla casella subito dietro. |
+| Babbo Trofeo | Bacheca piena | velocità | +1 passo al movimento principale se il suo giocatore ha almeno 3 punti, +2 se ne ha almeno 6. |
+| Babbo Pallone | Il pallone è mio | punti | All'inizio del suo turno, se tutti gli altri Babbi in gara sono almeno 7 caselle davanti a lui, si porta via il pallone: la gara finisce subito e lui guadagna 3 punti. I posti non ancora assegnati restano vuoti. |
+| Babbo Allenatore | Forza, campione! | punti | Il Babbo che gioca subito dopo di lui è il suo campione e ha +1 passo al movimento principale. Se il campione arriva primo, l'Allenatore guadagna 3 punti. |
+| Babbo Selfie | Sorpasso in diretta | punti | Quando il suo movimento principale sorpassa almeno un Babbo, guadagna 1 punto. Massimo 2 punti per gara. Se taglia il traguardo in quel movimento, niente foto. |
+| Babbo Barzelletta | La sapete l'ultima? | controllo | Gli altri Babbi che tirano sulla sua casella o a 1 casella di distanza (escluso il via) ridono troppo: il loro dado vale al massimo 3 passi. |
+| Babbo Giardiniere | Irrigazione | controllo | Fino a 2 volte per gara, prima di muoversi, può aprire il tubo: tira un dado e fa inciampare tutti i Babbi davanti a lui fino a quella distanza. |
+
+Decisioni:
+
+- **Movimento all'indietro** (Retromarcia, Vigile): non sorpassa nessuno e si ferma al via. Due
+  inversioni si annullano; più Vigili valgono come uno. Il Vigile guarda la faccia finale del dado,
+  non i passi. Il Valigione non può essere mandato indietro dal Vigile: resta fermo.
+- **Motorino**: è un oggetto legato a chi lo guida, non al potere: il Copione non lo copia. Passa a
+  chi si ferma sulla casella di chi guida, non a chi viene raggiunto.
+- **Affittacamere**: non riscuote dai Babbi del suo stesso giocatore, e una sola volta per ospite
+  nella stessa catena di effetti.
+- **Tombola**: «chi è più avanti tra gli altri» comprende tutti i pari merito ed esclude chi è al via.
+- **Bussolotto**: la faccia del dado, per i poteri che la guardano, è il numero scelto. Il
+  Guastafeste non lo fa ritirare.
+- **Fenomeno**: la faccia del dado è il primo tiro; i dadi aggiunti sono passi in più.
+- **Barzelletta**: limita il dado, non i bonus; il raddoppio del Bussolotto si applica dopo.
+- **Pallone**: automatico, all'inizio del turno, anche se è inciampato. Conta solo chi è ancora in gara.
+- **Allenatore**: il campione è il prossimo Babbo ancora in gara nell'ordine di turno, quindi può
+  cambiare se qualcuno arriva. Il premio vale solo per il 1° posto.
+- **Passeggiata**: la seconda curva (casella 15) compresa vale come «non superata».
+- **Automobilista**: arretra lo stesso Babbo al massimo una volta per catena di effetti. Prima, con
+  un Karaoke sulla casella dopo e una scorciatoia, la catena si ripeteva fino al limite tecnico.
+
 ## 2. Numero di giocatori: da 2 a 20
 
 La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scelte
@@ -76,7 +133,7 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
   nelle quattro gare) e ogni posto sopra vale 2 punti in più. Con 2 posti si ottiene esattamente
   la tabella della specifica (3/1, 4/2, 4/2, 5/3); a 20 giocatori in gara 1: 11/9/7/5/3/1.
   Con 1, 2 o 3 gare si usano le prime righe di (2), (1, 3), (1, 2, 3).
-- **Mazzo**: servono giocatori × carte a testa. Quando superano i 28 Babbi (da 8 giocatori in su
+- **Mazzo**: servono giocatori × carte a testa. Quando superano i 54 Babbi (da 14 giocatori in su
   con 4 gare) il mazzo contiene più copie dello stesso Babbo, ognuna con un id di carta proprio.
   Due copie dello stesso Babbo possono trovarsi nella stessa gara: sono Babbi distinti a tutti
   gli effetti.
@@ -251,6 +308,12 @@ coppie di frecce che si rimandano a vicenda; una freccia che supera il traguardo
   più avanti dopo metà pista; il Capostazione usa il turno extra appena può.
 
 ## 7. Bilanciamento preliminare
+
+Con i 54 Babbi (ruleset 1.1): 632 gare CPU da 3 a 8 giocatori, nessuna interrotta, circa 65 gare a
+Babbo. Tra i nuovi i più forti sono Deltaplano 43%, Fenomeno 42%, Trofeo 40%, Cognato 39% e
+Pattinatore 38%. Il margine di errore è di circa 12 punti: servono partite vere per confermare.
+
+I dati seguenti riguardano i soli 28 Babbi iniziali (ruleset 1.0).
 
 Simulazione di `npm run simulate`: 90 campionati CPU da 3 a 8 giocatori (360 gare, nessuna
 interrotta). Percentuale di gare vinte per Babbo, da prendere con cautela (circa 70 gare

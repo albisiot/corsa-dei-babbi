@@ -104,7 +104,7 @@ export function Rules({ onBack }: { onBack: () => void }) {
         </p>
         <h2>Da 2 a 20 giocatori</h2>
         <p>
-          Con 2 giocatori ognuno schiera 2 Babbi per gara; con 3 è facoltativa la variante doppia. Da 8 giocatori in su il mazzo contiene più
+          Con 2 giocatori ognuno schiera 2 Babbi per gara; con 3 è facoltativa la variante doppia. Da 14 giocatori in su il mazzo contiene più
           copie degli stessi Babbi. Le CPU possono riempire i posti vuoti e giocano con le stesse regole, vedendo solo ciò che è pubblico.
         </p>
       </div>
