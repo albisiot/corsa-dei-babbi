@@ -3,7 +3,7 @@
 import { getBabbo } from './babbi';
 import { condominioTargets, rimorchioCell } from './abilities';
 import { abilityOf, activeRacers, getPlayer, getRacer, has, race } from './core';
-import { customOf, ruleTargets, ruleValue, syncGameBabbi } from './custom';
+import { customOf, ruleTargets, ruleValue, secondValue, syncGameBabbi } from './custom';
 import { getLegalCommands, pendingPlayers } from './game';
 import { hashInts, nextFloat } from './rng';
 import { cellAt, getTrack } from './tracks';
@@ -149,7 +149,7 @@ function chooseCustom(state: GameState, r: RaceRacer, ruleIndex: number, ids: st
   const turn = race(state).turn;
   const face = turn?.face ?? null;
   // Prezzo di un inciampo: circa un turno perso (niente se è immune agli inciampi).
-  const cost = rule.selfTrip && !has(r, 'zen') ? 3.5 : 0;
+  const cost = (rule.selfTrip && !has(r, 'zen') ? 3.5 : 0) - (ids.some((x) => x.startsWith('target:')) ? 0 : secondValue(state, r, rule, []));
   const k = turn?.dieDoubled ? 2 : 1;
   if (rule.effect === 'reroll' && face !== null) {
     const avg = [1, 2, 3, 4, 5, 6].reduce((s, f) => s + landingValue(state, r, f * k), 0) / 6;

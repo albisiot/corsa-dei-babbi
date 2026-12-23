@@ -59,7 +59,11 @@ export type Effect =
   /** Il motorino passa a chi si ferma accanto a chi guida. */
   | { t: 'scooter'; from: string; to: string; at: number }
   /** Pallone: la gara finisce subito. */
-  | { t: 'stop'; racerId: string; src: Src };
+  | { t: 'stop'; racerId: string; src: Src }
+  /** La gara finisce subito, senza premi (poteri personalizzati). */
+  | { t: 'finale'; racerId: string; src: Src }
+  /** Effetti decisi solo quando tocca a loro: secondi effetti e «se non può» (poteri personalizzati). */
+  | { t: 'lazy'; run: (state: GameState) => Effect[] };
 
 function abilitySrc(r: RaceRacer, abilityId: string): Src {
   const b = getBabbo(abilityId);
@@ -498,6 +502,8 @@ export interface MainMove {
   distance: number;
   /** Il movimento va all'indietro: chi l'ha causato. */
   reverse?: Src;
+  /** Effetti da risolvere dopo il movimento (poteri personalizzati). */
+  after: Effect[];
 }
 
 export function computeMainMove(state: GameState, r: RaceRacer, turn: TurnState): MainMove {
@@ -515,6 +521,8 @@ export function computeMainMove(state: GameState, r: RaceRacer, turn: TurnState)
     base = 4;
   } else if (turn.substitute === 'fungo') {
     base = 5;
+  } else if (turn.substitute === 'custom') {
+    base = turn.subSteps ?? 0;
   } else {
     const face = turn.face ?? 0;
     base = face;
@@ -526,6 +534,11 @@ export function computeMainMove(state: GameState, r: RaceRacer, turn: TurnState)
     if (custom.minDie && base < custom.minDie.value) {
       const nb = custom.minDie.value;
       mods.push({ abilityId: custom.minDie.abilityId, racerId: r.id, delta: nb - base, text: `il ${base} vale ${nb}`, inBase: true });
+      base = nb;
+    }
+    if (custom.maxDie && base > custom.maxDie.value) {
+      const nb = custom.maxDie.value;
+      mods.push({ abilityId: custom.maxDie.abilityId, racerId: custom.maxDie.racerId, delta: nb - base, text: `il ${base} vale ${nb}`, inBase: true });
       base = nb;
     }
     const joker = r.pos > 0 && base > 3 ? priorityOrder(state).find((a) => a.id !== r.id && has(a, 'barzelletta') && Math.abs(a.pos - r.pos) <= 1) : undefined;
@@ -581,24 +594,33 @@ export function computeMainMove(state: GameState, r: RaceRacer, turn: TurnState)
     mods.push({ abilityId: custom.double.abilityId, racerId: r.id, delta: 0, text: 'passi raddoppiati', inBase: true });
     total *= 2;
   }
+  if (custom.triple) {
+    mods.push({ abilityId: custom.triple.abilityId, racerId: r.id, delta: 0, text: 'passi triplicati', inBase: true });
+    total *= 3;
+  }
   if (custom.cancel) {
     // Movimento annullato da un altro Babbo: il riposo del Divano resta da usare.
     mods.push({ abilityId: custom.cancel.abilityId, racerId: custom.cancel.racerId, delta: 0, text: custom.cancel.text, inBase: true });
-    return { base, mods, doubled: false, distance: 0 };
+    return { base, mods, doubled: false, distance: 0, after: custom.after };
   }
   if ((has(r, 'deltaplano') && !turn.substitute && turn.face === 6) || turn.bust) {
     mods.push({ abilityId: abilityOf(r) as string, racerId: r.id, delta: 0, text: 'niente passi', inBase: true });
-    return { base, mods, doubled: false, distance: 0 };
+    return { base, mods, doubled: false, distance: 0, after: custom.after };
   }
   // Due inversioni di marcia si annullano; più Vigili valgono come uno.
   const ownReverse = has(r, 'retromarcia') && alone(state, r, 'first');
   const officer = !turn.substitute && turn.face === 3 ? priorityOrder(state).find((a) => a.id !== r.id && has(a, 'vigile')) : undefined;
   if (ownReverse) mods.push({ abilityId: 'retromarcia', racerId: r.id, delta: 0, text: 'è in testa da solo, va in retromarcia', inBase: true });
   if (officer) mods.push({ abilityId: 'vigile', racerId: officer.id, delta: 0, text: `ha tirato 3, ${racerLabel(state, r)} inverte la marcia`, inBase: true });
-  const reverse = ownReverse === !!officer ? undefined : officer ? abilitySrc(officer, 'vigile') : abilitySrc(r, 'retromarcia');
+  for (const c of [custom.reverseOwn, custom.reverseBy]) {
+    if (c) mods.push({ abilityId: c.abilityId as string, racerId: c.racerId as string, delta: 0, text: `${racerLabel(state, r)} va all'indietro`, inBase: true });
+  }
+  const mine = ownReverse ? abilitySrc(r, 'retromarcia') : custom.reverseOwn;
+  const imposed = officer ? abilitySrc(officer, 'vigile') : custom.reverseBy;
+  const reverse = mine && imposed ? undefined : (mine ?? imposed ?? undefined);
   const doubled = r.mem.rested;
   if (doubled) total = total * 2 + 1;
-  return { base, mods, doubled, distance: Math.max(0, total), reverse };
+  return { base, mods, doubled, distance: Math.max(0, total), reverse, after: custom.after };
 }
 
 /** È da solo all'ultimo (o al primo) posto? */

@@ -117,7 +117,10 @@ Dal menu, **Crea i tuoi Babbi** apre l'editor:
   dado minimo, un dado in più, movimento annullato, ritiro, modifica o raddoppio del dado, anche
   pagando con un inciampo) e *a chi* (anche «tutti i Babbi più indietro/avanti» a pari merito),
   con quantità fisse o «per ogni Babbo» sulla casella, davanti o dietro, e un limite facoltativo
-  (una volta per giro o N volte per gara). L'editor propone solo combinazioni che il motore sa giocare e scrive da solo la
+  (una volta per giro o N volte per gara). Ci sono anche condizioni su distanze e punti, più dadi
+  insieme, dado massimo, passi triplicati o all'indietro, ritiri imposti agli altri, movimento senza
+  dado, premi e chiusura di fine gara, arrivo esatto al traguardo e un **secondo effetto** collegato
+  al primo («e poi…» oppure «se non può, allora…»). L'editor propone solo combinazioni che il motore sa giocare e scrive da solo la
   descrizione in italiano; si può sostituirla con un testo proprio.
 
 I Babbi creati compaiono nel catalogo e, dalla schermata di una nuova partita, si sceglie quali

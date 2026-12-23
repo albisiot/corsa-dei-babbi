@@ -14,8 +14,13 @@ import {
   TRIGGERS,
   allowedConditions,
   allowedEffects,
+  allowedEffects2,
+  allowedLinks,
   allowedTargets,
+  allowedTargets2,
+  limitAllowed,
   amountSpec,
+  ruleWarning,
   scaleAllowed,
   SCALES,
   describeRule,
@@ -26,7 +31,7 @@ import {
   validateCustomBabbo,
   withAutoText,
 } from '../engine';
-import type { BabboLook, CustomBabboDef, CustomRule, NumberSpec } from '../engine';
+import type { BabboLook, CustomBabboDef, CustomEffect, CustomRule, CustomTarget, NumberSpec } from '../engine';
 import { LOOK_PALETTES, blankBabbo, exportLibrary, newBabboId, parseImport, randomLook } from '../persistence/library';
 import { BabboCard } from './common';
 import { BabboFace } from './Sprite';
@@ -500,7 +505,7 @@ function numberOptions(spec: NumberSpec, label: (n: number) => string): { value:
   return out;
 }
 
-function amountLabel(rule: CustomRule): (n: number) => string {
+function amountLabel(rule: Pick<CustomRule, 'when' | 'effect'>): (n: number) => string {
   if (rule.when === 'raceStart' && rule.effect === 'move') return (n) => `casella ${n}`;
   switch (rule.effect) {
     case 'move':
@@ -514,6 +519,14 @@ function amountLabel(rule: CustomRule): (n: number) => string {
       return (n) => (n > 0 ? `${n} ${n === 1 ? 'passo' : 'passi'} in più` : `${-n} ${n === -1 ? 'passo' : 'passi'} in meno`);
     case 'minDie':
       return (n) => `almeno ${n}`;
+    case 'maxDie':
+      return (n) => `al massimo ${n}`;
+    case 'rollBest':
+    case 'rollWorst':
+    case 'rollSum':
+      return (n) => `${n} dadi`;
+    case 'walk':
+      return (n) => `${n} ${n === 1 ? 'passo' : 'passi'}`;
     case 'setFace':
       return (n) => `in ${n}`;
     default:
@@ -574,11 +587,22 @@ function RuleCard({
     const c = CONDITIONS.find((x) => x.id === id);
     return { value: id, label: (c?.label ?? id).replace('quel Babbo', otherName).replace(/\bN\b/, '…') };
   });
-  const effects = allowedEffects(rule.when).map((id) => ({ value: id, label: EFFECTS.find((x) => x.id === id)?.label ?? id }));
-  const targets = allowedTargets(rule.when, rule.effect).map((id) => ({
+  const effectOption = (id: CustomEffect) => ({
+    value: id,
+    label: (EFFECTS.find((x) => x.id === id)?.label ?? id).replace(/\bN\b/, '…'),
+  });
+  const targetOption = (id: CustomTarget) => ({
     value: id,
     label: id === 'trigger' ? otherName : (TARGETS.find((x) => x.id === id)?.label ?? id).replace('N caselle', '… caselle'),
-  }));
+  });
+  const effects = allowedEffects(rule.when).map(effectOption);
+  const targets = allowedTargets(rule.when, rule.effect).map(targetOption);
+  const links = allowedLinks(rule);
+  const effect2 = rule.effect2 ?? 'none';
+  const effects2 = allowedEffects2(rule.when).map(effectOption);
+  const targets2 = allowedTargets2(rule, effect2).map(targetOption);
+  const range2Spec = TARGETS.find((x) => x.id === rule.who2)?.range;
+  const amount2Spec = EFFECTS.find((x) => x.id === rule.effect2)?.amount;
   const condSpec = CONDITIONS.find((c) => c.id === rule.cond)?.value;
   const conds2 = [
     { value: 'always' as const, label: '— nessuna —' },
@@ -588,8 +612,8 @@ function RuleCard({
   const rangeSpec = TARGETS.find((x) => x.id === rule.who)?.range;
   const amount = amountSpec(rule);
   const om = optionalMode(rule.when);
-  const setup = t.kind === 'setup';
   const limitValue = rule.limit;
+  const warning = ruleWarning(rule);
 
   return (
     <li className="rule-card">
@@ -676,13 +700,55 @@ function RuleCard({
             onChange={(v) => onChange({ per: v === 'none' ? undefined : v })}
           />
         ) : null}
-        {!setup ? (
+        {links.length > 0 ? (
+          <Select
+            id={`${p}-link`}
+            label="Secondo effetto"
+            value={rule.link ?? 'none'}
+            options={[
+              { value: 'none' as const, label: '— nessuno —' },
+              ...links.map((l) => ({ value: l, label: l === 'and' ? 'e poi…' : 'se non può, allora…' })),
+            ]}
+            onChange={(v) => onChange({ link: v === 'none' ? undefined : v })}
+          />
+        ) : null}
+        {rule.link ? (
+          <Select
+            id={`${p}-eff2`}
+            label={rule.link === 'and' ? 'E poi' : 'Se non può'}
+            value={effect2}
+            options={effects2}
+            onChange={(v) => onChange({ effect2: v })}
+          />
+        ) : null}
+        {rule.link && targets2.length > 1 ? (
+          <Select id={`${p}-who2`} label="A chi (secondo effetto)" value={rule.who2 ?? 'self'} options={targets2} onChange={(v) => onChange({ who2: v })} />
+        ) : null}
+        {rule.link && range2Spec ? (
+          <Select
+            id={`${p}-range2`}
+            label="Entro (secondo effetto)"
+            value={rule.range2 ?? range2Spec.def}
+            options={numberOptions(range2Spec, (n) => `${n} ${n === 1 ? 'casella' : 'caselle'}`).reverse()}
+            onChange={(v) => onChange({ range2: v })}
+          />
+        ) : null}
+        {rule.link && amount2Spec ? (
+          <Select
+            id={`${p}-amt2`}
+            label="Quanto (secondo effetto)"
+            value={rule.amount2 ?? amount2Spec.def}
+            options={numberOptions(amount2Spec, amountLabel({ when: rule.when, effect: effect2 }))}
+            onChange={(v) => onChange({ amount2: v })}
+          />
+        ) : null}
+        {limitAllowed(rule.when) ? (
           <Select
             id={`${p}-lim`}
             label="Quante volte"
             value={limitValue}
             options={[
-              ...(rule.effect === 'extraTurn' ? [] : [{ value: 'always' as const, label: 'ogni volta' }]),
+              ...(rule.effect === 'extraTurn' || rule.effect2 === 'extraTurn' ? [] : [{ value: 'always' as const, label: 'ogni volta' }]),
               { value: 'perRound' as const, label: 'al massimo una volta per giro' },
               { value: 'perRace' as const, label: 'un numero di volte per gara' },
             ]}
@@ -713,6 +779,7 @@ function RuleCard({
         </label>
       ) : null}
       <p className="rule-sentence">{describeRule(rule)}</p>
+      {warning ? <p className="hint">{warning}</p> : null}
     </li>
   );
 }

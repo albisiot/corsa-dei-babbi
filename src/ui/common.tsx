@@ -73,7 +73,12 @@ export function Die({ face, size = 56, rollKey }: { face: number | null; size?: 
     <svg key={rollKey} viewBox="0 0 100 100" width={size} height={size} className="die" role="img" aria-label={face ? `Dado: ${face}` : 'Nessun tiro'}>
       <rect x="4" y="4" width="92" height="92" rx="20" className="die-body" />
       {face
-        ? PIPS[face]?.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="9" className="die-pip" />)
+        ? (PIPS[face]?.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="9" className="die-pip" />) ?? (
+            // Somma di più dadi: oltre il 6 si scrive il numero.
+            <text x="50" y="66" textAnchor="middle" fontSize="46" fontWeight="800" className="die-pip">
+              {face}
+            </text>
+          ))
         : <path d="M34 50h32" className="die-dash" />}
     </svg>
   );

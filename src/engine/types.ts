@@ -121,7 +121,9 @@ export interface TurnState {
   dieDoubled?: boolean;
   rerollsLeft: number;
   /** Movimento scelto al posto del dado: 4 passi (Palestrato) o 5 (Fungaiolo). */
-  substitute: 'legs' | 'fungo' | null;
+  substitute: 'legs' | 'fungo' | 'custom' | null;
+  /** Passi del movimento senza dado scelto con un potere personalizzato. */
+  subSteps?: number;
   /** Pattinatore: si muove da inciampato. */
   sliding?: boolean;
   /** Fenomeno: ultimo dado aggiunto. */
@@ -311,7 +313,16 @@ export type CustomTrigger =
   | 'otherFinishes'
   | 'turnEnd'
   | 'wouldTrip'
-  | 'wouldGoBack';
+  | 'wouldGoBack'
+  /** Il dado del movimento sta per essere tirato (quanti dadi si tirano). */
+  | 'rolling'
+  /** Un altro Babbo ha appena tirato il dado del movimento. */
+  | 'otherRolled'
+  /** Un altro Babbo si ferma su una casella qualsiasi. */
+  | 'otherStops'
+  /** Un altro Babbo supererebbe il traguardo invece di arrivarci esatto. */
+  | 'otherOvershoots'
+  | 'raceEnd';
 
 /** Condizione, valutata dal punto di vista del Babbo che ha il potere. */
 export type CustomCondition =
@@ -335,7 +346,26 @@ export type CustomCondition =
   | 'cellStar'
   | 'cellTrip'
   | 'cellForward'
-  | 'cellBack';
+  | 'cellBack'
+  | 'notLast'
+  | 'notLeader'
+  | 'lastAlone'
+  | 'leadAlone'
+  | 'leadBy'
+  | 'othersFarAhead'
+  | 'someoneWithin'
+  | 'nobodyWithin'
+  | 'someoneExactly'
+  | 'groupExactly'
+  | 'notPastHalf'
+  | 'pointsAtLeast'
+  | 'pointsAtMost'
+  | 'otherWithin'
+  | 'otherPointsAtLeast'
+  | 'otherCellExactly'
+  | 'onPodium'
+  | 'offPodium'
+  | 'placeIs';
 
 /** Chi subisce l'effetto. */
 export type CustomTarget =
@@ -351,7 +381,9 @@ export type CustomTarget =
   | 'nearestAhead'
   | 'nearestBehind'
   | 'allLast'
-  | 'allLeaders';
+  | 'allLeaders'
+  /** Solo per il secondo effetto: gli stessi Babbi del primo. */
+  | 'same';
 
 /** "Per ogni…": moltiplica la quantità di una regola. */
 export type CustomScale = 'othersOnCell' | 'othersAhead' | 'othersBehind';
@@ -377,7 +409,19 @@ export type CustomEffect =
   | 'reroll'
   | 'flip'
   | 'setFace'
+  | 'triple'
+  | 'maxDie'
+  | 'reverse'
+  | 'rollBest'
+  | 'rollWorst'
+  | 'rollSum'
+  | 'forceReroll'
+  | 'walk'
+  | 'endRace'
   | 'none';
+
+/** Secondo effetto: "e poi" (dopo il primo) oppure "altrimenti" (se il primo non è possibile). */
+export type CustomLink = 'and' | 'else';
 
 export interface CustomRule {
   when: CustomTrigger;
@@ -395,6 +439,12 @@ export interface CustomRule {
   per?: CustomScale;
   /** Scelte sul dado: chi la usa poi inciampa. */
   selfTrip?: boolean;
+  /** Secondo effetto collegato al primo. */
+  link?: CustomLink;
+  effect2?: CustomEffect;
+  who2?: CustomTarget;
+  range2?: number;
+  amount2?: number;
   /** Nel proprio turno: il giocatore può scegliere se usarla. */
   optional?: boolean;
   limit: 'always' | 'perRound' | 'perRace';

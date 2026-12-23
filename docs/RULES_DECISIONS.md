@@ -238,6 +238,28 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
   si somma al tiro come il secondo tiro del Golfista. «Il dado vale almeno N» riguarda solo il primo
   dado; il raddoppio dei passi vale sul totale. Più regole che lo chiedono nello stesso movimento
   tirano un solo dado; quando il tiro è sostituito da un altro movimento non vale.
+- **Secondo effetto**: «e poi» si applica dopo il primo, anche se il primo è stato impedito (es. dal
+  Valigione); «se non può» vale se manca il bersaglio, se non ha punti da dare, se è già inciampato o
+  se lo spostamento non cambierebbe nulla. Si decide quando tocca all'effetto. «Gli stessi Babbi»
+  sono quelli colpiti o, con «se non può», solo quelli su cui il primo effetto non è riuscito. I
+  compagni di squadra non pagano e non subiscono l'alternativa. Nelle regole che modificano il
+  movimento il secondo effetto arriva a movimento finito.
+- **Distanze**: «entro N caselle» conta la stessa casella e i due versi; al via nessuno è vicino a
+  nessuno.
+- **All'indietro**: due inversioni si annullano, e quelle imposte da più avversari valgono come una
+  (come per il Vigile). **Dado massimo**: vince sul dado minimo; fra più limiti vale il più basso.
+- **Più dadi**: nel «più alto/più basso» il dado scelto è quello che conta per i poteri; nella somma
+  conta il primo e gli altri si aggiungono come un secondo tiro.
+- **Ritiro imposto**: automatico, solo sul dado del movimento; ogni regola scatta una volta per tiro.
+- **Movimento senza dado**: è un movimento principale, quindi valgono passi in più e simili.
+- **Arrivo esatto**: annulla ogni avanzamento degli altri che supererebbe il traguardo, anche dovuto a
+  poteri; chi ha il potere arriva normalmente.
+- **Fine gara**: le regole valgono una volta, dopo i premi del podio, anche per chi è già arrivato, e
+  muovono solo punti. «La gara finisce subito» non assegna i posti rimasti.
+- **Avvisi**: l'editor segnala le regole senza limite che possono bloccare o troncare la gara, ma non
+  le vieta; uno stallo viene chiuso dal limite tecnico di turni.
+- **Versione delle regole**: resta `babbi-1.1`, perché con i Babbi esistenti i risultati a parità di
+  seme non cambiano (30 campionati confrontati).
 - **Copione**: copia anche i poteri personalizzati; i limiti d'uso restano legati a chi li usa.
 - **Partite salvate**: la configurazione della partita contiene una copia dei Babbi personalizzati,
   così la partita resta giocabile e riproducibile anche se la libreria cambia.
