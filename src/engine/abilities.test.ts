@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BABBI } from './babbi';
+import { BABBI, customDefOf } from './babbi';
 import { IMPLEMENTED_ABILITIES } from './abilities';
 import { activations, answer, makeRaceState, playTurn, points, pos, racerAt } from './testkit';
 
 describe('catalogo', () => {
   it('ogni Babbo del catalogo ha un potere implementato', () => {
     const impl = new Set<string>(IMPLEMENTED_ABILITIES);
-    for (const b of BABBI) expect(impl.has(b.id), b.id).toBe(true);
+    for (const b of BABBI) expect(impl.has(b.id) !== (customDefOf(b.id) !== null), b.id).toBe(true);
     expect(new Set(BABBI.map((b) => b.id)).size).toBe(BABBI.length);
   });
 });

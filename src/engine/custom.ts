@@ -924,7 +924,7 @@ interface JoinedDef extends CustomBabboDef {
 
 /** Regole che valgono per chi copia: non le preparazioni di inizio gara né altre copie. */
 function copiedRules(def: CustomBabboDef): CustomRule[] {
-  const kept = def.rules.filter((x) => x.when !== 'raceStart' && x.effect !== 'copy' && x.effect !== 'copyMore' && x.effect2 !== 'copy');
+  const kept = def.rules.filter((x) => x.when !== 'raceStart' && x.effect !== 'copy' && x.effect !== 'copyMore' && x.effect2 !== 'copy' && x.effect !== 'rerun');
   if (kept.length === def.rules.length) return kept;
   // «Se la regola N è già scattata»: i numeri seguono le regole rimaste (0 = regola non copiata, mai scattata).
   const moved = (n: number | undefined) => kept.indexOf(def.rules[(n ?? 1) - 1]) + 1;

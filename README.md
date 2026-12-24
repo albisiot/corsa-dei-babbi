@@ -18,7 +18,7 @@ il telecomando e chi guadagna punti senza salire sul podio.
   da schierare con schermata "passa il dispositivo", punteggi cumulativi e vittoria condivisa in
   caso di pareggio.
 - **Gara rapida**: una sola gara sulla pista che preferisci, con Babbi a caso, per imparare.
-- **54 Babbi originali**, ognuno con un potere funzionante e testato (catalogo consultabile nel gioco).
+- **66 Babbi originali**, ognuno con un potere funzionante e testato (catalogo consultabile nel gioco).
 - **Editor dei Babbi** («Crea i tuoi Babbi» nel menu): aspetto, nome e potere costruito con regole
   a blocchi; i Babbi creati entrano nel catalogo e nel mazzo, e si passano agli amici in JSON.
 - **Sandbox** (nel menu): una gara di prova con 2–6 Babbi messi dove vuoi, dadi imposti, turno
@@ -80,7 +80,7 @@ src/
     types.ts       modello di dominio (GameState, comandi, decisioni)
     rng.ts         PRNG con seme (mulberry32): partite riproducibili
     rules.ts       parametri che dipendono da giocatori e gare
-    babbi.ts       catalogo dei 54 Babbi e registro dei Babbi personalizzati della partita
+    babbi.ts       catalogo dei 66 Babbi e registro dei Babbi personalizzati della partita
     abilities.ts   poteri: hook per ogni fase del turno
     custom.ts      poteri personalizzati: blocchi, validazione, descrizioni, interprete
     race.ts        turni, movimenti, coda degli effetti, fine gara
@@ -126,7 +126,7 @@ Dal menu, **Crea i tuoi Babbi** apre l'editor:
   descrizione in italiano; si può sostituirla con un testo proprio.
 
 I Babbi creati compaiono nel catalogo e, dalla schermata di una nuova partita, si sceglie quali
-mettere nel mazzo (anche senza i 54 del gioco, se sono almeno 4). Ogni partita conserva una copia
+mettere nel mazzo (anche senza i 66 del gioco, se sono almeno 4). Ogni partita conserva una copia
 dei Babbi personalizzati con cui è iniziata: modificarli dopo non cambia le partite in corso.
 
 **Importa o esporta** produce un file JSON (`format: "corsa-dei-babbi/babbi"`) da mandare a un

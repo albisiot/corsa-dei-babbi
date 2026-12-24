@@ -1,6 +1,6 @@
 // Catalogo originale dei Babbi. Ogni abilityId coincide con l'id del Babbo
 // ed è gestito in abilities.ts; nessun Babbo è elencato senza handler e test.
-import type { BabboDef, CustomBabboDef } from './types';
+import type { BabboDef, CustomBabboDef, CustomRule } from './types';
 
 const S = {
   light: '#f3cfb1',
@@ -507,9 +507,168 @@ export const BABBI: BabboDef[] = [
     rating: 7,
     look: { skin: S.brown, hair: H.white, shirt: '#66bb6a', hat: 'bucket', hatColor: '#dce775', beard: 'walrus', glasses: 'none' },
   },
+  // ---- Costruiti con le regole dell'editor (vedi RULES_DECISIONS.md §1c): le regole sono in RULES, qui sotto ----
+  {
+    id: 'lunapiena',
+    name: 'Babbo Luna Piena',
+    power: 'Fame di mezzanotte',
+    text: 'Quando il suo dado è 1 o 2 si trasforma in lupo per il resto della gara: da quel momento chi viene sorpassato da lui è eliminato.',
+    category: 'controllo',
+    rating: 6,
+    look: { skin: S.pale, hair: H.black, shirt: '#4a4e69', hat: 'hood', hatColor: '#22223b', beard: 'full', glasses: 'none' },
+  },
+  {
+    id: 'poker',
+    name: 'Babbo Poker',
+    power: 'Faccia da poker',
+    text: 'Invece di tirare può scegliere in segreto da 1 a 6 passi. L\'avversario che gioca prima di lui prova a indovinare: se ci riesce, resta fermo.',
+    category: 'dadi',
+    rating: 6,
+    look: { skin: S.light, hair: H.black, shirt: '#1b5e20', hat: 'visor', hatColor: '#66bb6a', beard: 'mustache', glasses: 'sun' },
+  },
+  {
+    id: 'arbitro',
+    name: 'Babbo Arbitro',
+    power: 'Rivediamola al VAR',
+    text: 'Quando un Babbo davanti a lui ha tirato, può fargli ritirare il dado. Una volta sola per turno.',
+    category: 'controllo',
+    rating: 6,
+    look: { skin: S.tan, hair: H.grey, shirt: '#212121', hat: 'none', beard: 'stubble', glasses: 'none', bald: true },
+  },
+  {
+    id: 'sosia',
+    name: 'Babbo Sosia',
+    power: 'Al posto suo',
+    text: 'Il primo altro Babbo che sta per vincere la gara viene eliminato prima del traguardo, e lui ne prende il potere.',
+    category: 'copia',
+    rating: 6,
+    look: { skin: S.olive, hair: H.black, shirt: '#424242', hat: 'cap', hatColor: '#616161', beard: 'mustache', glasses: 'sun' },
+  },
+  {
+    id: 'collezionista',
+    name: 'Babbo Collezionista',
+    power: 'Celo, manca!',
+    text: 'Quando il suo dado è 1 o 2 pesca un Babbo fuori gara e ne aggiunge il potere ai suoi, fino a fine gara.',
+    category: 'copia',
+    rating: 6,
+    look: { skin: S.light, hair: H.red, shirt: '#00838f', hat: 'beret', hatColor: '#d84315', beard: 'goatee', glasses: 'round' },
+  },
+  {
+    id: 'blackout',
+    name: 'Babbo Blackout',
+    power: 'È saltata la corrente',
+    text: 'I Babbi davanti a lui restano senza potere e hanno −1 passo al movimento principale.',
+    category: 'controllo',
+    rating: 7,
+    look: { skin: S.brown, hair: H.grey, shirt: '#263238', hat: 'hardhat', hatColor: '#ffeb3b', beard: 'mustache', glasses: 'none' },
+  },
+  {
+    id: 'rivale',
+    name: 'Babbo Rivale',
+    power: 'Questione personale',
+    text: 'Quando un Babbo davanti a lui tira il dado per muoversi, tira anche lui: se esce lo stesso numero, avanza di quel numero.',
+    category: 'reazioni',
+    rating: 6,
+    look: { skin: S.dark, hair: H.black, shirt: '#b71c1c', hat: 'none', beard: 'goatee', glasses: 'square' },
+  },
+  {
+    id: 'bis',
+    name: 'Babbo Bis',
+    power: 'Un altro giro!',
+    text: 'Dopo la sua prima gara corre anche in tutte quelle successive, come Babbo in più del suo giocatore.',
+    category: 'turno',
+    rating: 5,
+    look: { skin: S.pale, hair: H.brown, shirt: '#f06292', hat: 'headphones', hatColor: '#4527a0', beard: 'stubble', glasses: 'none' },
+  },
+  {
+    id: 'compare',
+    name: 'Babbo Compare',
+    power: 'Dove vai tu, vengo io',
+    text: 'Prima della gara sceglie un altro Babbo. All\'inizio di ogni suo turno, se il compare è entro 5 caselle davanti o dietro, lo raggiunge sulla sua casella.',
+    category: 'velocità',
+    rating: 6,
+    look: { skin: S.tan, hair: H.brown, shirt: '#ff7043', hat: 'beanie', hatColor: '#5d4037', beard: 'walrus', glasses: 'none' },
+  },
+  {
+    id: 'turbo',
+    name: 'Babbo Turbo',
+    power: 'Piede pesante',
+    text: 'Ha +1 passo al movimento principale per ogni punto del suo giocatore. Ma se all\'inizio del turno ha almeno 4 caselle di vantaggio su tutti, fonde il motore ed è eliminato.',
+    category: 'velocità',
+    rating: 6,
+    look: { skin: S.light, hair: H.blond, shirt: '#d50000', hat: 'helmet', hatColor: '#212121', beard: 'stubble', glasses: 'sun' },
+  },
+  {
+    id: 'baratto',
+    name: 'Babbo Baratto',
+    power: 'Facciamo cambio?',
+    text: 'Alla fine del suo turno può scambiarsi di giocatore con un Babbo sulla sua casella o a 1 casella: le posizioni restano, cambia chi li guida.',
+    category: 'controllo',
+    rating: 6,
+    look: { skin: S.olive, hair: H.white, shirt: '#8d6e63', hat: 'top', hatColor: '#33691e', beard: 'full', glasses: 'round' },
+  },
+  {
+    id: 'controfigura',
+    name: 'Babbo Controfigura',
+    power: 'Imparo la parte',
+    text: 'Prima della gara sceglie un altro Babbo in pista e ne copia il potere per tutta la gara.',
+    category: 'copia',
+    rating: 6,
+    look: { skin: S.pale, hair: H.black, shirt: '#7e57c2', hat: 'band', hatColor: '#ffd600', beard: 'none', glasses: 'none' },
+  },
 ];
 
 const BY_ID = new Map(BABBI.map((b) => [b.id, b]));
+
+const rule = (r: Pick<CustomRule, 'when' | 'effect'> & Partial<CustomRule>): CustomRule => ({ cond: 'always', who: 'self', limit: 'always', ...r });
+
+/** Babbi del gioco fatti con le regole dell'editor: non hanno codice in abilities.ts. */
+const RULES: Record<string, CustomRule[]> = {
+  lunapiena: [
+    rule({ when: 'ownFace', cond: 'faceAtMost', condValue: 2, effect: 'mark' }),
+    rule({ when: 'passes', cond: 'ruleFired', condValue: 1, who: 'trigger', effect: 'eliminate' }),
+  ],
+  poker: [
+    rule({ when: 'insteadOfRoll', effect: 'bluff', optional: true }),
+  ],
+  arbitro: [
+    rule({ when: 'otherRolled', cond: 'otherAhead', who: 'trigger', effect: 'forceReroll', optional: true }),
+  ],
+  sosia: [
+    rule({ when: 'otherWouldFinish', cond: 'noWinnerYet', who: 'trigger', effect: 'eliminate', link: 'and', effect2: 'copy', who2: 'trigger', limit: 'perRace', limitCount: 1 }),
+  ],
+  collezionista: [
+    rule({ when: 'ownFace', cond: 'faceAtMost', condValue: 2, who: 'drawnOne', effect: 'copyMore' }),
+  ],
+  blackout: [
+    rule({ when: 'aura', cond: 'otherAhead', who: 'trigger', effect: 'silence' }),
+    rule({ when: 'othersMove', cond: 'otherAhead', who: 'trigger', effect: 'steps', amount: -1 }),
+  ],
+  rivale: [
+    rule({ when: 'otherFace', cond: 'otherAhead', effect: 'match', link: 'win', effect2: 'moveFace', who2: 'self' }),
+  ],
+  bis: [
+    rule({ when: 'raceEnd', effect: 'rerun' }),
+  ],
+  compare: [
+    rule({ when: 'raceStart', who: 'chosen', effect: 'bond' }),
+    rule({ when: 'turnStart', cond: 'bondWithin', condValue: 5, who: 'bonded', effect: 'warpToTarget' }),
+  ],
+  turbo: [
+    rule({ when: 'ownMove', effect: 'steps', amount: 1, per: 'ownPoints' }),
+    rule({ when: 'turnStart', cond: 'leadBy', condValue: 4, effect: 'eliminate' }),
+  ],
+  baratto: [
+    rule({ when: 'turnEnd', who: 'chosenNear', range: 1, effect: 'swapOwner', optional: true }),
+  ],
+  controfigura: [
+    rule({ when: 'raceStart', who: 'chosen', effect: 'copy' }),
+  ],
+};
+
+const BUILT_IN_RULES = new Map<string, CustomBabboDef>(
+  BABBI.filter((b) => RULES[b.id]).map((b) => [b.id, { ...b, custom: true, rules: RULES[b.id] }]),
+);
 
 /**
  * Babbi personalizzati della partita in corso. Il motore li riceve dallo stato
@@ -522,8 +681,9 @@ export function setGameBabbi(defs: readonly CustomBabboDef[]): void {
   for (const d of defs) if (!BY_ID.has(d.id)) GAME_CUSTOM.set(d.id, d);
 }
 
+/** Regole di un Babbo creato nell'editor, o di uno del gioco fatto con le stesse regole. */
 export function customDefOf(id: string): CustomBabboDef | null {
-  return GAME_CUSTOM.get(id) ?? null;
+  return BUILT_IN_RULES.get(id) ?? GAME_CUSTOM.get(id) ?? null;
 }
 
 export function isBuiltInBabbo(id: string): boolean {

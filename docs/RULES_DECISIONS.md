@@ -1,6 +1,6 @@
 # Decisioni di regolamento
 
-Ruleset: `babbi-1.1` (costante `RULESET_VERSION` in `src/engine/game.ts`). Ogni modifica che
+Ruleset: `babbi-1.2` (costante `RULESET_VERSION` in `src/engine/game.ts`). Ogni modifica che
 cambia l'esito di una partita a parità di seme deve aumentare questa versione: i salvataggi di una
 versione diversa vengono ignorati.
 
@@ -113,6 +113,32 @@ Decisioni:
 - **Automobilista**: arretra lo stesso Babbo al massimo una volta per catena di effetti. Prima, con
   un Karaoke sulla casella dopo e una scorciatoia, la catena si ripeteva fino al limite tecnico.
 
+### 1c. Terzo gruppo: 12 Babbi con le regole dell'editor (ruleset 1.2)
+
+Riprendono le meccaniche rimaste fuori dal secondo gruppo, più due già presenti in forma più mite
+(Rivale accanto a Cognato, Turbo accanto a Trofeo). Non hanno codice proprio: le regole sono in `RULES`
+(`src/engine/babbi.ts`) e usano gli stessi blocchi dell'editor, con le decisioni della sezione 3b.
+
+| Babbo | Potere | Tipo | Effetto |
+|---|---|---|---|
+| Babbo Luna Piena | Fame di mezzanotte | controllo | Quando il suo dado è 1 o 2 si trasforma in lupo per il resto della gara: da quel momento chi viene sorpassato da lui è eliminato. |
+| Babbo Poker | Faccia da poker | dadi | Invece di tirare può scegliere in segreto da 1 a 6 passi. L'avversario che gioca prima di lui prova a indovinare: se ci riesce, resta fermo. |
+| Babbo Arbitro | Rivediamola al VAR | controllo | Quando un Babbo davanti a lui ha tirato, può fargli ritirare il dado. Una volta sola per turno. |
+| Babbo Sosia | Al posto suo | copia | Il primo altro Babbo che sta per vincere la gara viene eliminato prima del traguardo, e lui ne prende il potere. |
+| Babbo Collezionista | Celo, manca! | copia | Quando il suo dado è 1 o 2 pesca un Babbo fuori gara e ne aggiunge il potere ai suoi, fino a fine gara. |
+| Babbo Blackout | È saltata la corrente | controllo | I Babbi davanti a lui restano senza potere e hanno −1 passo al movimento principale. |
+| Babbo Rivale | Questione personale | reazioni | Quando un Babbo davanti a lui tira il dado per muoversi, tira anche lui: se esce lo stesso numero, avanza di quel numero. |
+| Babbo Bis | Un altro giro! | turno | Dopo la sua prima gara corre anche in tutte quelle successive, come Babbo in più del suo giocatore. |
+| Babbo Compare | Dove vai tu, vengo io | velocità | Prima della gara sceglie un altro Babbo. All'inizio di ogni suo turno, se il compare è entro 5 caselle davanti o dietro, lo raggiunge sulla sua casella. |
+| Babbo Turbo | Piede pesante | velocità | Ha +1 passo al movimento principale per ogni punto del suo giocatore. Ma se all'inizio del turno ha almeno 4 caselle di vantaggio su tutti, fonde il motore ed è eliminato. |
+| Babbo Baratto | Facciamo cambio? | controllo | Alla fine del suo turno può scambiarsi di giocatore con un Babbo sulla sua casella o a 1 casella: le posizioni restano, cambia chi li guida. |
+| Babbo Controfigura | Imparo la parte | copia | Prima della gara sceglie un altro Babbo in pista e ne copia il potere per tutta la gara. |
+
+- **Rivale**: reagisce solo a chi è davanti. Contro tutti vinceva il 71% delle gare simulate; così il 23%.
+- **Bis**: non è copiabile. Le CPU lo schierano il prima possibile e mai all'ultima gara.
+- **Ruleset 1.2**: il mazzo più grande cambia le partite a parità di seme, quindi quelle iniziate con la 1.1
+  non si riprendono. I Babbi creati nell'editor restano validi.
+
 ## 2. Numero di giocatori: da 2 a 20
 
 La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scelte
@@ -133,7 +159,7 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
   nelle quattro gare) e ogni posto sopra vale 2 punti in più. Con 2 posti si ottiene esattamente
   la tabella della specifica (3/1, 4/2, 4/2, 5/3); a 20 giocatori in gara 1: 11/9/7/5/3/1.
   Con 1, 2 o 3 gare si usano le prime righe di (2), (1, 3), (1, 2, 3).
-- **Mazzo**: servono giocatori × carte a testa. Quando superano i 54 Babbi (da 14 giocatori in su
+- **Mazzo**: servono giocatori × carte a testa. Quando superano i 66 Babbi (da 17 giocatori in su
   con 4 gare) il mazzo contiene più copie dello stesso Babbo, ognuna con un id di carta proprio.
   Due copie dello stesso Babbo possono trovarsi nella stessa gara: sono Babbi distinti a tutti
   gli effetti.
@@ -274,7 +300,7 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
   copia né i poteri che agiscono solo alla partenza (Smartphone, Raccomandato, Motorino). I Babbi
   «pescati fuori gara» vengono dal mazzo della partita, esclusi quelli in pista. Una copia fatta prima
   di muoversi vale già in quel turno, tranne per i poteri del gioco che si scelgono in quella fase.
-- **Versione delle regole**: resta `babbi-1.1`, perché con i Babbi esistenti i risultati a parità di
+- **Versione delle regole**: era rimasta `babbi-1.1`, perché con i Babbi esistenti i risultati a parità di
   seme non cambiano (30 campionati confrontati).
 - **Copione**: copia anche i poteri personalizzati; i limiti d'uso restano legati a chi li usa.
 - **Partite salvate**: la configurazione della partita contiene una copia dei Babbi personalizzati,
@@ -286,7 +312,7 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
 
 ### Blocchi speciali dell'editor
 
-Con questi blocchi ogni Babbo può avere fino a 10 regole. `RULESET_VERSION` resta `babbi-1.1`: a
+Con questi blocchi ogni Babbo può avere fino a 10 regole. `RULESET_VERSION` era rimasta `babbi-1.1`: a
 parità di seme le partite senza questi blocchi danno gli stessi risultati (30 campionati confrontati).
 Unica eccezione voluta: il doppio premio a chi pronostica sé stesso e vince.
 
@@ -372,6 +398,11 @@ coppie di frecce che si rimandano a vicenda; una freccia che supera il traguardo
   più avanti dopo metà pista; il Capostazione usa il turno extra appena può.
 
 ## 7. Bilanciamento preliminare
+
+Con i 66 Babbi (ruleset 1.2): 1.440 gare CPU da 3 a 8 giocatori, nessuna interrotta, circa 120 gare a
+Babbo. I più forti sono Deltaplano 38%, Cognato 35%, Guastafeste e Rimonta 29%. I 12 nuovi vanno dal 24%
+di Luna Piena all'11% di Poker e Baratto; il Bis vince il 6%, ma corre in più. Margine di errore circa 8
+punti.
 
 Con i 54 Babbi (ruleset 1.1): 632 gare CPU da 3 a 8 giocatori, nessuna interrotta, circa 65 gare a
 Babbo. Tra i nuovi i più forti sono Deltaplano 43%, Fenomeno 42%, Trofeo 40%, Cognato 39% e

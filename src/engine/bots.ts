@@ -16,9 +16,11 @@ function botRng(state: GameState, salt: number): { rng: number } {
 const CHAOS_AFFINITY: Record<string, number> = { zen: 2, valigione: 1, fotografo: 1, karaoke: 1 };
 const PLAIN_AFFINITY: Record<string, number> = { pantofola: 1, maratoneta: 1, natale: 1 };
 
-function cardScore(_state: GameState, babboId: string, trackId: string | null): number {
+function cardScore(state: GameState, babboId: string, trackId: string | null): number {
   const b = getBabbo(babboId);
   let s = b.rating;
+  // Il Bis rende di più quante più gare restano: si schiera subito, mai all'ultima.
+  if (babboId === 'bis' && state.selection) s += state.raceIndex + 1 < state.config.racesCount ? 2 * (state.config.racesCount - state.raceIndex) - 2 : -2;
   if (trackId === 'sagra') s += CHAOS_AFFINITY[babboId] ?? 0;
   if (trackId === 'domenica') s += PLAIN_AFFINITY[babboId] ?? 0;
   return s;

@@ -155,6 +155,8 @@ describe('trasformazioni e poteri degli altri', () => {
     expect(new Set(racerAt(s, 0).copiedMore).size).toBe(2);
     const two = race([C.funghi, fast, N], [{ babbo: C.funghi.id }, { babbo: P }], { dice: [1] });
     racerAt(two, 0).copiedMore = [fast.id, 'pantofola'];
+    // Con un 1 pescherebbe un altro potere a caso: qui fuori gara non c'è nessuno.
+    two.config.pool = [C.funghi.id, P];
     // Il dado vale almeno 3 (Pantofola), più i 2 passi dell'altro potere.
     expect(pos(playTurn(two), 0)).toBe(5);
     // Cambia nel mezzo del turno di un altro, senza aspettare il proprio.

@@ -19,7 +19,7 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
 | Draft a serpentina e distribuzione casuale | fatto | variante doppia a 3 inclusa |
 | Selezione segreta con passaggio del dispositivo | fatto | schermata solo con almeno 2 umani |
 | Gara: fasi del turno, coda effetti, sorpassi, caselle speciali, limiti anti-ciclo | fatto | |
-| Poteri | fatto (54 originali: 28 iniziali + 26 ispirati all'espansione) | deviazione: non i 36 archetipi, vedi `RULES_DECISIONS.md` §1 |
+| Poteri | fatto (66 originali: 28 iniziali + 26 ispirati all'espansione + 12 fatti con le regole dell'editor) | deviazione: non i 36 archetipi, vedi `RULES_DECISIONS.md` §1 |
 | Punteggi, podio scalabile, pareggi, primo giocatore della gara dopo | fatto | |
 | CPU | fatto | solo informazioni pubbliche, velocità regolabile, pausa |
 | Salvataggio automatico e ripresa | fatto | `localStorage`, versione di schema e ruleset |
@@ -43,7 +43,7 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
 
 ## Test automatici
 
-`npm test`: 361 test in 12 file, tutti verdi.
+`npm test`: 376 test in 13 file, tutti verdi.
 
 - `src/engine/rules.test.ts`: punteggi e posti a premio, ordini del draft, mazzo a 20 giocatori,
   validazione della configurazione e delle piste, movimenti, caselle, sorpassi, fine gara, pareggi,
