@@ -50,10 +50,13 @@ export function getRacer(state: GameState, racerId: string): RaceRacer {
   return r;
 }
 
-/** Potere effettivo: per il Copione è quello copiato. */
+/**
+ * Potere effettivo: per il Copione è quello copiato. Un Babbo personalizzato che ha copiato un
+ * potere lo aggiunge alle sue regole (vedi customOf), quindi anche qui vale quello copiato.
+ */
 export function abilityOf(r: RaceRacer): string | null {
   if (r.babboId === 'copione') return r.copied;
-  return r.babboId;
+  return r.copied ?? r.babboId;
 }
 
 export function has(r: RaceRacer, abilityId: string): boolean {

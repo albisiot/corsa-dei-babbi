@@ -2,7 +2,8 @@
 
 export type Phase = 'draft' | 'selection' | 'racing' | 'raceResults' | 'gameResults';
 export type Controller = 'human' | 'bot';
-export type RacerStatus = 'active' | 'finished';
+/** 'out': eliminato dalla gara (poteri personalizzati). */
+export type RacerStatus = 'active' | 'finished' | 'out';
 export type Distribution = 'draft' | 'random';
 
 export interface PlayerConfig {
@@ -82,13 +83,13 @@ export interface RaceRacer {
   pos: number;
   status: RacerStatus;
   tripped: boolean;
-  /** Potere copiato (solo Babbo Copione). */
+  /** Potere copiato (Babbo Copione, o un Babbo personalizzato con l'effetto «copia»). */
   copied: string | null;
   place: number | null;
   mem: RacerMemory;
 }
 
-export type DecisionKind = 'pre' | 'action' | 'reroll' | 'post' | 'extra' | 'custom';
+export type DecisionKind = 'pre' | 'action' | 'reroll' | 'post' | 'extra' | 'custom' | 'start';
 
 export interface DecisionOption {
   id: string;
@@ -140,6 +141,8 @@ export interface TurnState {
   cUsed?: number[];
   /** Poteri personalizzati: regola scelta al posto del tiro. */
   subRule?: number;
+  /** Poteri personalizzati: pronostici sul dado di questo turno. */
+  guesses?: { rule: number; value: string }[];
   /** Fine turno: effetti fissi (crampi) già applicati. */
   endBase?: boolean;
 }
@@ -163,6 +166,10 @@ export interface RaceState {
   ended: boolean;
   endReason: string | null;
   startPlayerId: string;
+  /** Poteri personalizzati: scelte da fare prima del primo turno (indice della regola). */
+  startChoices?: { racerId: string; rule: number }[];
+  /** Poteri personalizzati: pronostici sul vincitore ancora aperti. */
+  predictions?: { racerId: string; targetId: string; rule: number }[];
   /** Reazioni personalizzate già scattate nella catena di effetti in corso (anti-ciclo). */
   chain?: Record<string, true>;
 }
@@ -382,6 +389,12 @@ export type CustomTarget =
   | 'nearestBehind'
   | 'allLast'
   | 'allLeaders'
+  /** Uno a scelta fra quelli sulla sua casella. */
+  | 'chosenHere'
+  /** Solo per la copia: Babbi pescati fuori gara o vincitore della gara precedente. */
+  | 'drawnOne'
+  | 'drawnThree'
+  | 'lastWinner'
   /** Solo per il secondo effetto: gli stessi Babbi del primo. */
   | 'same';
 
@@ -418,10 +431,26 @@ export type CustomEffect =
   | 'forceReroll'
   | 'walk'
   | 'endRace'
-  | 'none';
+  | 'none'
+  | 'eliminate'
+  | 'copy'
+  /** Sfida ai dadi: il premio è in `stake`. */
+  | 'duel'
+  /** Pronostici: contano solo con il secondo effetto («se indovina» / «se sbaglia»). */
+  | 'guessFace'
+  | 'guessParity'
+  | 'predictWinner'
+  /** Solo come secondo effetto di un pronostico sul vincitore. */
+  | 'takePlace';
 
-/** Secondo effetto: "e poi" (dopo il primo) oppure "altrimenti" (se il primo non è possibile). */
-export type CustomLink = 'and' | 'else';
+/**
+ * Secondo effetto: "e poi" (dopo il primo), "altrimenti" (se il primo non è possibile);
+ * per duelli e pronostici "se vince / indovina" e "se perde / sbaglia".
+ */
+export type CustomLink = 'and' | 'else' | 'win' | 'lose';
+
+/** Posta di un duello. */
+export type CustomStake = 'winnerMoves' | 'loserBack' | 'loserTrips' | 'winnerPoints' | 'winnerSteals' | 'loserOut' | 'nothing';
 
 export interface CustomRule {
   when: CustomTrigger;
@@ -435,6 +464,8 @@ export interface CustomRule {
   range?: number;
   effect: CustomEffect;
   amount?: number;
+  /** Solo per i duelli: che cosa si gioca. */
+  stake?: CustomStake;
   /** La quantità vale "per ogni…" (se il conto è zero la regola non scatta). */
   per?: CustomScale;
   /** Scelte sul dado: chi la usa poi inciampa. */

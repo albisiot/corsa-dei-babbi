@@ -20,9 +20,10 @@ import {
   type Effect,
   type Src,
 } from './abilities';
-import { getBabbo } from './babbi';
+import { customDefOf, getBabbo } from './babbi';
 import {
   consumeRule,
+  copyablePower,
   customDicePool,
   customForcedRerolls,
   customOf,
@@ -33,6 +34,9 @@ import {
   customWouldGoBack,
   customWouldTrip,
   describeRule,
+  drawPowers,
+  isChoice,
+  isGuess,
   lacksTargets,
   ruleEffects,
   ruleReady,
@@ -252,12 +256,82 @@ export function advance(state: GameState): void {
     }
     if (state.decision) return;
     if (!rc.turn) {
+      if (rc.startChoices?.length) {
+        askStart(state);
+        continue;
+      }
       beginTurn(state);
       continue;
     }
     stepTurn(state, rc.turn);
   }
   throw new Error('advance: ciclo inatteso');
+}
+
+// ---------- Scelte prima del via (poteri personalizzati) ----------
+
+function askStart(state: GameState): void {
+  const rc = race(state);
+  const next = rc.startChoices?.[0];
+  if (!next) return;
+  const r = getRacer(state, next.racerId);
+  const def = customDefOf(r.babboId);
+  const rule = def?.rules[next.rule];
+  let options: DecisionOption[] = [];
+  if (def && rule && isActive(r)) {
+    if (rule.effect === 'predictWinner') {
+      options = priorityOrder(state)
+        .filter(isActive)
+        .map((o) => ({ id: `target:${o.id}`, label: `Vincerà ${racerLabel(state, o)}`, targetId: o.id }));
+    } else if (rule.who === 'drawnThree') {
+      options = drawPowers(state, 3).map((id) => ({ id: `power:${id}`, label: `Copia ${getBabbo(id).name}: «${getBabbo(id).power}»`, detail: getBabbo(id).text }));
+    } else {
+      options = targetOptions(state, rule, ruleTargets(state, r, rule, {}));
+    }
+  }
+  if (!def || !rule || options.length === 0) {
+    rc.startChoices = rc.startChoices?.slice(1);
+    return;
+  }
+  ask(state, 'start', r, `«${def.power}»: ${describeRule(rule)}`, options);
+}
+
+function answerStart(state: GameState, r: RaceRacer, optionId: string): void {
+  const rc = race(state);
+  const next = rc.startChoices?.[0];
+  rc.startChoices = rc.startChoices?.slice(1);
+  const def = customDefOf(r.babboId);
+  const rule = next && def?.rules[next.rule];
+  if (!next || !def || !rule) return;
+  const picked = optionId.slice(optionId.indexOf(':') + 1);
+  if (rule.effect === 'predictWinner') {
+    rc.predictions = [...(rc.predictions ?? []), { racerId: r.id, targetId: picked, rule: next.rule }];
+    log(state, 'ability', `${racerLabel(state, r)} pronostica: vincerà ${racerLabel(state, getRacer(state, picked))}.`, { racerId: r.id, abilityId: def.id });
+    return;
+  }
+  const src = customSrc(r, def);
+  resolve(state, [optionId.startsWith('power:') ? { t: 'copy', racerId: r.id, power: picked, src } : { t: 'copy', racerId: r.id, from: picked, src }]);
+}
+
+/** La gara ha un vincitore: si verificano i pronostici. */
+function settlePredictions(state: GameState, winner: RaceRacer): void {
+  const rc = race(state);
+  const list = rc.predictions;
+  if (!list) return;
+  delete rc.predictions;
+  const effects: { last: boolean; list: Effect[] }[] = [];
+  for (const p of list) {
+    const r = getRacer(state, p.racerId);
+    const def = customDefOf(r.babboId);
+    const rule = def?.rules[p.rule];
+    if (!def || !rule || r.status === 'out') continue;
+    const right = p.targetId === winner.id;
+    log(state, 'ability', `${racerLabel(state, r)} ${right ? 'aveva previsto' : 'non aveva previsto'} il vincitore («${def.power}»).`, { racerId: r.id, abilityId: def.id });
+    if (rule.link === (right ? 'win' : 'lose')) effects.push({ last: rule.effect2 === 'takePlace', list: secondEffects(r, def, rule, []) });
+  }
+  // Prendere un posto può chiudere la gara: prima si applica tutto il resto.
+  const ordered = [...effects.filter((e) => !e.last), ...effects.filter((e) => e.last)].flatMap((e) => e.list);
+  if (ordered.length > 0) resolve(state, ordered);
 }
 
 function stepTurn(state: GameState, turn: TurnState): void {
@@ -314,7 +388,7 @@ function stepTurn(state: GameState, turn: TurnState): void {
         return;
       }
       const targets = ruleTargets(state, r, rule, {});
-      if (rule.who === 'chosen' && targets.length > 0) {
+      if (isChoice(rule.who) && targets.length > 0) {
         askCustom(state, r, i, `«${def.power}»: scegli il bersaglio.`, targetOptions(state, rule, targets));
         return;
       }
@@ -347,6 +421,7 @@ function stepTurn(state: GameState, turn: TurnState): void {
       const face = turn.face ?? 0;
       rc.lastFace = { racerId: r.id, face };
       resolve(state, faceTriggers(state, r, face));
+      settleGuesses(state, r, turn, face);
       turn.stage = 'move';
       return;
     }
@@ -415,6 +490,18 @@ function stepTurn(state: GameState, turn: TurnState): void {
       finishTurn(state);
       return;
     }
+  }
+}
+
+/** Pronostici sul dado: si confronta la faccia definitiva, dopo ritiri e modifiche. */
+function settleGuesses(state: GameState, r: RaceRacer, turn: TurnState, face: number): void {
+  const def = customOf(r);
+  for (const g of def ? (turn.guesses ?? []) : []) {
+    const rule = def?.rules[g.rule];
+    if (!def || !rule || !isGuess(rule.effect) || race(state).ended) continue;
+    const right = g.value === String(face) || g.value === (face % 2 === 0 ? 'pari' : 'dispari');
+    log(state, 'ability', `${racerLabel(state, r)} ${right ? 'ha indovinato' : 'non ha indovinato'}: è uscito ${face} («${def.power}»).`, { racerId: r.id, abilityId: def.id });
+    if (rule.link === (right ? 'win' : 'lose')) resolve(state, secondEffects(r, def, rule, [], { ctx: { face } }));
   }
 }
 
@@ -494,6 +581,12 @@ export function answerRaceDecision(state: GameState, optionId: string): void {
   const d = state.decision;
   const rc = race(state);
   const turn = rc.turn;
+  if (d?.kind === 'start') {
+    state.decision = null;
+    answerStart(state, getRacer(state, d.racerId), optionId);
+    advance(state);
+    return;
+  }
   if (!d || !turn) throw new Error('Nessuna decisione pendente');
   const r = getRacer(state, d.racerId);
   state.decision = null;
@@ -569,7 +662,13 @@ export function answerRaceDecision(state: GameState, optionId: string): void {
       const def = customOf(r);
       const i = d.ruleIndex ?? -1;
       const rule = def?.rules[i];
-      if (def && rule && optionId !== 'skip') {
+      if (def && rule && optionId.startsWith('guess:')) {
+        const value = optionId.slice(6);
+        turn.cUsed = [...(turn.cUsed ?? []), i];
+        turn.guesses = [...(turn.guesses ?? []), { rule: i, value }];
+        consumeRule(state, r, def, i, rule);
+        log(state, 'ability', `${racerLabel(state, r)} pronostica: ${value} («${def.power}»).`, { racerId: r.id, abilityId: def.id });
+      } else if (def && rule && optionId !== 'skip') {
         const targets = optionId.startsWith('target:')
           ? [getRacer(state, optionId.slice(7))]
           : ruleTargets(state, r, rule, { face: turn.face });
@@ -600,11 +699,19 @@ function targetOptions(state: GameState, rule: CustomRule, targets: RaceRacer[])
     warpToMe: 'Chiama sulla tua casella',
     warpToTarget: 'Raggiungi',
     swap: 'Scambiati con',
+    warpToStart: 'Rimanda alla partenza',
+    eliminate: 'Elimina',
+    copy: 'Copia',
+    duel: 'Sfida ai dadi',
   };
   return targets
     .slice()
     .sort((a, b) => b.pos - a.pos)
-    .map((t) => ({ id: `target:${t.id}`, label: `${verb[rule.effect] ?? 'Scegli'} ${racerLabel(state, t)}`, detail: `casella ${t.pos}`, targetId: t.id }));
+    .map((t) => ({ id: `target:${t.id}`, label: `${verb[rule.effect] ?? 'Scegli'} ${racerLabel(state, t)}`, detail: rule.effect === 'copy' ? `«${getBabbo(copiedId(t)).power}»` : `casella ${t.pos}`, targetId: t.id }));
+}
+
+function copiedId(t: RaceRacer): string {
+  return t.babboId === 'copione' && t.copied ? t.copied : t.babboId;
 }
 
 /** Opzioni da proporre per una regola; null se è automatica, 'skip' se ora non cambierebbe nulla. */
@@ -628,7 +735,14 @@ function customOptions(state: GameState, turn: TurnState, def: CustomBabboDef, r
       if (face === null || turn.dieDoubled) return 'skip';
       return [{ id: 'use', label: `Raddoppia il dado: ${face} → ${face * 2}`, detail: cost }, skip(`Tieni ${face}`)];
   }
-  if (rule.who === 'chosen' && targets.length > 0) return [...targetOptions(state, rule, targets), ...(rule.optional ? [skip('Non ora')] : [])];
+  if (isGuess(rule.effect)) {
+    const values = rule.effect === 'guessFace' ? ['1', '2', '3', '4', '5', '6'] : ['pari', 'dispari'];
+    return [
+      ...values.map((v) => ({ id: `guess:${v}`, label: rule.effect === 'guessFace' ? `Uscirà ${v}` : v === 'pari' ? 'Pari' : 'Dispari' })),
+      ...(rule.optional ? [skip('Nessun pronostico')] : []),
+    ];
+  }
+  if (isChoice(rule.who) && targets.length > 0) return [...targetOptions(state, rule, targets), ...(rule.optional ? [skip('Non ora')] : [])];
   if (rule.optional) return [{ id: 'use', label: `Usa «${def.power}»`, detail: describeRule(rule) }, skip('Non ora')];
   return null;
 }
@@ -671,10 +785,11 @@ function applyRule(state: GameState, r: RaceRacer, turn: TurnState, def: CustomB
 
 /** Regole personalizzate di un momento del proprio turno. Restituisce true se aspetta una scelta. */
 function runCustom(state: GameState, r: RaceRacer, turn: TurnState, trigger: CustomTrigger): boolean {
-  const def = customOf(r);
-  if (!def) return false;
   const rc = race(state);
-  for (let i = turn.cIdx ?? 0; i < def.rules.length; i++) {
+  for (let i = turn.cIdx ?? 0; ; i++) {
+    // Riletto ogni volta: una regola può aver appena copiato un altro potere.
+    const def = customOf(r);
+    if (!def || i >= def.rules.length) break;
     const rule = def.rules[i];
     if (rule.when !== trigger || turn.cUsed?.includes(i)) continue;
     const ctx = { face: turn.face };
@@ -903,6 +1018,54 @@ function applyEffect(state: GameState, e: Effect): Effect[] {
     }
     case 'lazy':
       return e.run(state);
+    case 'out': {
+      const r = getRacer(state, e.racerId);
+      if (!isActive(r)) return [];
+      if (e.ifAt !== undefined && r.pos !== e.ifAt) return [];
+      r.status = 'out';
+      r.tripped = false;
+      log(state, 'ability', `${racerLabel(state, r)} è eliminato dalla gara (${srcText(state, e.src, r.id)}).`, { racerId: r.id, abilityId: e.src.abilityId });
+      return [];
+    }
+    case 'copy': {
+      const r = getRacer(state, e.racerId);
+      if (!isActive(r) || r.babboId === 'copione') return [];
+      const id = e.power ?? (e.from ? copyablePower(r, getRacer(state, e.from)) : drawPowers(state, 1)[0]);
+      if (!id || id === r.copied) return [];
+      r.copied = id;
+      // Le regole copiate prima non ci sono più: quelle nuove sono ancora da usare.
+      const turn = race(state).turn;
+      const own = customDefOf(r.babboId)?.rules.length ?? 0;
+      if (turn?.racerId === r.id) {
+        turn.cUsed = turn.cUsed?.filter((i) => i < own);
+        turn.guesses = turn.guesses?.filter((g) => g.rule < own);
+      }
+      log(state, 'ability', `${racerLabel(state, r)} copia il potere di ${getBabbo(id).name}: «${getBabbo(id).power}».`, { racerId: r.id, abilityId: e.src.abilityId });
+      return [];
+    }
+    case 'duel': {
+      const a = getRacer(state, e.racerId);
+      const b = getRacer(state, e.rival);
+      if (!isActive(a) || !isActive(b)) return [];
+      if (e.ifAt !== undefined && b.pos !== e.ifAt) return [];
+      const va = drawDie(state);
+      const vb = drawDie(state);
+      const won = va >= vb;
+      log(state, 'ability', `Duello (${e.src.text}): ${racerLabel(state, a)} tira ${va}, ${racerLabel(state, b)} tira ${vb}. Vince ${racerLabel(state, won ? a : b)}.`, {
+        racerId: a.id,
+        abilityId: e.src.abilityId,
+      });
+      return e.outcome(won);
+    }
+    case 'place': {
+      const r = getRacer(state, e.racerId);
+      const rc = race(state);
+      if (!isActive(r) || rc.podium.length >= rc.places) return [];
+      log(state, 'ability', `${racerLabel(state, r)} prende il ${rc.podium.length + 1}° posto grazie al pronostico.`, { racerId: r.id, abilityId: e.src.abilityId });
+      r.pos = getTrack(rc.trackId).finishIndex;
+      finishRacer(state, r);
+      return finishTriggers(state, r);
+    }
     case 'extra': {
       const r = getRacer(state, e.racerId);
       const rc = race(state);
@@ -952,6 +1115,7 @@ function finishRacer(state: GameState, r: RaceRacer): void {
         addPoints(state, a.ownerId, 3, 'Babbo Allenatore: il suo campione ha vinto', 'bonus', a.id);
         log(state, 'ability', `${racerLabel(state, a)} festeggia il suo campione: +3 punti.`, { racerId: a.id, abilityId: 'allenatore' });
       }
+      settlePredictions(state, r);
     }
   } else {
     log(state, 'finish', `${racerLabel(state, r)} taglia il traguardo.`, { racerId: r.id });
@@ -970,7 +1134,7 @@ export function checkRaceEnd(state: GameState): void {
   const actives = activeRacers(state);
   if (actives.length === 0) {
     rc.ended = true;
-    rc.endReason = 'Tutti i Babbi hanno terminato.';
+    rc.endReason = rc.racers.some((r) => r.status === 'out') ? 'Non resta nessun Babbo in gara.' : 'Tutti i Babbi hanno terminato.';
     return;
   }
   if (actives.length === 1 && rc.podium.length < rc.places) {
@@ -979,6 +1143,7 @@ export function checkRaceEnd(state: GameState): void {
     rc.podium.push(last.id);
     last.place = rc.podium.length;
     log(state, 'finish', `${racerLabel(state, last)} è l'ultimo in gara e prende il ${last.place}° posto.`, { racerId: last.id });
+    if (last.place === 1) settlePredictions(state, last);
     rc.ended = true;
     rc.endReason = 'Rimasto un solo Babbo in gara.';
   }

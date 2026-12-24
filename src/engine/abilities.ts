@@ -62,6 +62,14 @@ export type Effect =
   | { t: 'stop'; racerId: string; src: Src }
   /** La gara finisce subito, senza premi (poteri personalizzati). */
   | { t: 'finale'; racerId: string; src: Src }
+  /** Il Babbo è eliminato dalla gara (poteri personalizzati). */
+  | { t: 'out'; racerId: string; src: Src; ifAt?: number }
+  /** Copia il potere di un Babbo in gara, uno indicato o, senza indicazioni, uno pescato a caso. */
+  | { t: 'copy'; racerId: string; from?: string; power?: string; src: Src }
+  /** Sfida ai dadi fra due Babbi: a pari merito vince chi sfida (poteri personalizzati). */
+  | { t: 'duel'; racerId: string; rival: string; src: Src; ifAt?: number; outcome: (won: boolean) => Effect[] }
+  /** Prende il primo posto a premio ancora libero (pronostico sul vincitore). */
+  | { t: 'place'; racerId: string; src: Src }
   /** Effetti decisi solo quando tocca a loro: secondi effetti e «se non può» (poteri personalizzati). */
   | { t: 'lazy'; run: (state: GameState) => Effect[] };
 

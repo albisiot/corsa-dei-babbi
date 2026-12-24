@@ -258,6 +258,22 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
   muovono solo punti. «La gara finisce subito» non assegna i posti rimasti.
 - **Avvisi**: l'editor segnala le regole senza limite che possono bloccare o troncare la gara, ma non
   le vieta; uno stallo viene chiuso dal limite tecnico di turni.
+- **Eliminazione**: il Babbo esce subito dalla gara, senza posto né premi di fine gara; i suoi turni
+  saltano. Se in pista ne resta uno solo, prende il primo posto libero e la gara finisce; se non ne
+  resta nessuno, i posti rimasti non si assegnano.
+- **Duello**: un dado a testa, a pari vince chi sfida. Non sono tiri di movimento, quindi non fanno
+  scattare i poteri sul dado. La posta vale per chiunque vinca; il secondo effetto («se vince» / «se
+  perde») riguarda solo chi ha il potere. Lo sfidato non può rifiutare.
+- **Pronostico sul dado**: si dichiara prima di muoversi e si confronta con la faccia definitiva, dopo
+  ritiri e modifiche. Se non si tira non vale. I limiti d'uso contano i pronostici, non i successi.
+- **Pronostico sul vincitore**: si fa prima del primo turno, è pubblico e si può scegliere sé stessi. Si
+  verifica quando viene assegnato il 1° posto. «Prende il primo posto a premio libero» non dà un
+  secondo premio a chi ha già tagliato il traguardo; chi è stato eliminato non riscuote.
+- **Copia**: il potere copiato si aggiunge alle regole di chi copia; se ne tiene uno solo alla volta,
+  fino a una nuova copia o alla fine della gara. Non si copiano le regole d'inizio gara, le regole di
+  copia né i poteri che agiscono solo alla partenza (Smartphone, Raccomandato, Motorino). I Babbi
+  «pescati fuori gara» vengono dal mazzo della partita, esclusi quelli in pista. Una copia fatta prima
+  di muoversi vale già in quel turno, tranne per i poteri del gioco che si scelgono in quella fase.
 - **Versione delle regole**: resta `babbi-1.1`, perché con i Babbi esistenti i risultati a parità di
   seme non cambiano (30 campionati confrontati).
 - **Copione**: copia anche i poteri personalizzati; i limiti d'uso restano legati a chi li usa.

@@ -353,6 +353,7 @@ export function Race({ game, dispatch, paused }: { game: GameState; dispatch: Di
   const movedId = [...raceLog].reverse().find((l) => l.kind === 'move' && l.racerId)?.racerId ?? null;
   const sorted = rc.racers.slice().sort((a, b) => {
     if (a.place !== null || b.place !== null) return (a.place ?? 99) - (b.place ?? 99);
+    if ((a.status === 'out') !== (b.status === 'out')) return a.status === 'out' ? 1 : -1;
     return b.pos - a.pos;
   });
   const upcoming: string[] = [];
@@ -395,11 +396,11 @@ export function Race({ game, dispatch, paused }: { game: GameState; dispatch: Di
                       <b>{b.name}</b>
                       <small>
                         {p.name}
-                        {r.babboId === 'copione' && r.copied ? ` · copia ${getBabbo(r.copied).name}` : ''}
+                        {r.copied ? ` · copia ${getBabbo(r.copied).name}` : ''}
                       </small>
                     </span>
                     <span className="st-pos">
-                      {r.place !== null ? <b className="medal">{r.place}°</b> : r.status === 'finished' ? 'arrivato' : r.pos}
+                      {r.place !== null ? <b className="medal">{r.place}°</b> : r.status === 'finished' ? 'arrivato' : r.status === 'out' ? 'eliminato' : r.pos}
                       {r.tripped ? <em className="tag-trip">inciampato</em> : null}
                       {r.mem.scooters && r.status === 'active' ? <em className="tag-nap">in motorino</em> : null}
                       {r.mem.rested ? <em className="tag-nap">riposato</em> : null}

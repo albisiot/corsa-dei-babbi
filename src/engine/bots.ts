@@ -3,7 +3,7 @@
 import { getBabbo } from './babbi';
 import { condominioTargets, rimorchioCell } from './abilities';
 import { abilityOf, activeRacers, getPlayer, getRacer, has, race } from './core';
-import { customOf, ruleTargets, ruleValue, secondValue, syncGameBabbi } from './custom';
+import { customOf, isChoice, ruleTargets, ruleValue, secondValue, syncGameBabbi } from './custom';
 import { getLegalCommands, pendingPlayers } from './game';
 import { hashInts, nextFloat } from './rng';
 import { cellAt, getTrack } from './tracks';
@@ -97,7 +97,7 @@ function chooseOption(state: GameState): string {
           if (!rule) continue;
           const targets = ruleTargets(state, r, rule, {});
           const v =
-            rule.who === 'chosen' ? Math.max(0, ...targets.map((t) => ruleValue(r, rule, [t], state))) : ruleValue(r, rule, targets, state);
+            isChoice(rule.who) ? Math.max(0, ...targets.map((t) => ruleValue(r, rule, [t], state))) : ruleValue(r, rule, targets, state);
           if (v > bestValue) {
             bestValue = v;
             best = id;
@@ -135,6 +135,11 @@ function chooseOption(state: GameState): string {
     }
     case 'extra':
       return r.tripped ? 'skip' : 'use';
+    case 'start': {
+      // Prima del via si conoscono solo i poteri: si sceglie il più forte.
+      const rating = (id: string) => getBabbo(id.startsWith('power:') ? id.slice(6) : getRacer(state, id.slice(7)).babboId).rating;
+      return ids.reduce((best, id) => (rating(id) > rating(best) ? id : best), ids[0]);
+    }
     case 'custom':
       return chooseCustom(state, r, d.ruleIndex ?? -1, ids);
   }
@@ -158,6 +163,11 @@ function chooseCustom(state: GameState, r: RaceRacer, ruleIndex: number, ids: st
   if ((rule.effect === 'flip' || rule.effect === 'setFace' || rule.effect === 'doubleDie') && face !== null) {
     const alt = rule.effect === 'flip' ? (7 - face) * k : rule.effect === 'setFace' ? (rule.amount ?? 6) * k : face * 2;
     return landingValue(state, r, alt) - cost > landingValue(state, r, face * k) ? 'use' : 'skip';
+  }
+  const guesses = ids.filter((x) => x.startsWith('guess:'));
+  if (guesses.length > 0) {
+    if (ids.includes('skip') && ruleValue(r, rule, [], state) <= 0) return 'skip';
+    return guesses[Math.floor(nextFloat(botRng(state, ruleIndex)) * guesses.length)];
   }
   const targetIds = ids.filter((x) => x.startsWith('target:'));
   if (targetIds.length > 0) {

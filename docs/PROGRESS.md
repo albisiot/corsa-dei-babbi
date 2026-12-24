@@ -33,7 +33,7 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
 | Blocchi in più: seconda condizione, caselle speciali, dado in più, «non arretra», punti tolti/rubati | fatto | `src/engine/custom.ts`, `src/engine/race.ts` |
 | Blocchi piccoli: torna alla partenza, «per ogni…», tutti gli ultimi/primi, raddoppio del dado con inciampo, movimento annullato | fatto | `src/engine/custom.ts`, `src/engine/race.ts` |
 | Blocchi dai documenti: condizioni su distanze e punti, dado e movimento, effetti collegati, fine gara | fatto | `src/engine/custom.ts`, `src/engine/race.ts` |
-| Editor: previsioni e duelli, copia dei poteri, eliminazione | da fare | toccano di più il motore |
+| Editor: copia dei poteri, pronostici, duelli, eliminazione | fatto | `src/engine/custom.ts`, `src/engine/race.ts` |
 | Editor di piste | da fare | `registerTrack` e `validateTrack` già pronti |
 | Simulatore nell'interfaccia (Web Worker, CSV/JSON) | da fare | oggi esiste come test (`npm run simulate`) |
 | Test end-to-end nel browser (Playwright) | da fare | verifiche manuali eseguite, vedi sotto |
@@ -42,7 +42,7 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
 
 ## Test automatici
 
-`npm test`: 271 test in 10 file, tutti verdi.
+`npm test`: 296 test in 11 file, tutti verdi.
 
 - `src/engine/rules.test.ts`: punteggi e posti a premio, ordini del draft, mazzo a 20 giocatori,
   validazione della configurazione e delle piste, movimenti, caselle, sorpassi, fine gara, pareggi,
@@ -60,6 +60,8 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
   Valigione, anti-ciclo) e campionati CPU con Babbi personalizzati.
 - `src/engine/custom.blocchi.test.ts`: i blocchi ispirati ai documenti, provati ricreando 15 personaggi;
   ogni combinazione offerta dall'editor è valida e descritta; campionati CPU con regole casuali.
+- `src/engine/custom.sfide.test.ts`: eliminazione, duelli, pronostici e copia dei poteri, anche in
+  campionati CPU che li mescolano con i Babbi del gioco.
 - `src/persistence/storage.test.ts`: salvataggi validi accettati, corrotti o di altre versioni
   rifiutati.
 - `src/persistence/library.test.ts`: esportazione e reimportazione, identificativi in conflitto,

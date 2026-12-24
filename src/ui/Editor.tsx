@@ -19,10 +19,12 @@ import {
   allowedTargets,
   allowedTargets2,
   limitAllowed,
+  linkRequired,
   amountSpec,
   ruleWarning,
   scaleAllowed,
   SCALES,
+  STAKES,
   describeRule,
   describeRules,
   normalizeRule,
@@ -505,7 +507,7 @@ function numberOptions(spec: NumberSpec, label: (n: number) => string): { value:
   return out;
 }
 
-function amountLabel(rule: Pick<CustomRule, 'when' | 'effect'>): (n: number) => string {
+function amountLabel(rule: Pick<CustomRule, 'when' | 'effect' | 'stake'>): (n: number) => string {
   if (rule.when === 'raceStart' && rule.effect === 'move') return (n) => `casella ${n}`;
   switch (rule.effect) {
     case 'move':
@@ -529,6 +531,8 @@ function amountLabel(rule: Pick<CustomRule, 'when' | 'effect'>): (n: number) => 
       return (n) => `${n} ${n === 1 ? 'passo' : 'passi'}`;
     case 'setFace':
       return (n) => `in ${n}`;
+    case 'duel':
+      return rule.stake === 'winnerPoints' || rule.stake === 'winnerSteals' ? (n) => `${n} ${n === 1 ? 'punto' : 'punti'}` : (n) => `di ${n} ${n === 1 ? 'casella' : 'caselle'}`;
     default:
       return (n) => String(n);
   }
@@ -599,7 +603,10 @@ function RuleCard({
   const targets = allowedTargets(rule.when, rule.effect).map(targetOption);
   const links = allowedLinks(rule);
   const effect2 = rule.effect2 ?? 'none';
-  const effects2 = allowedEffects2(rule.when).map(effectOption);
+  const duel = rule.effect === 'duel';
+  const linkLabel = { and: 'e poi…', else: 'se non può, allora…', win: duel ? 'se vince…' : 'se indovina…', lose: duel ? 'se perde…' : 'se sbaglia…' };
+  const thenLabel = { and: 'E poi', else: 'Se non può', win: duel ? 'Se vince' : 'Se indovina', lose: duel ? 'Se perde' : 'Se sbaglia' };
+  const effects2 = allowedEffects2(rule.when, rule.effect).map(effectOption);
   const targets2 = allowedTargets2(rule, effect2).map(targetOption);
   const range2Spec = TARGETS.find((x) => x.id === rule.who2)?.range;
   const amount2Spec = EFFECTS.find((x) => x.id === rule.effect2)?.amount;
@@ -682,6 +689,15 @@ function RuleCard({
             onChange={(v) => onChange({ range: v })}
           />
         ) : null}
+        {duel ? (
+          <Select
+            id={`${p}-stake`}
+            label="Che cosa si gioca"
+            value={rule.stake ?? 'winnerMoves'}
+            options={STAKES.map((x) => ({ value: x.id, label: x.label }))}
+            onChange={(v) => onChange({ stake: v })}
+          />
+        ) : null}
         {amount ? (
           <Select
             id={`${p}-amt`}
@@ -706,8 +722,8 @@ function RuleCard({
             label="Secondo effetto"
             value={rule.link ?? 'none'}
             options={[
-              { value: 'none' as const, label: '— nessuno —' },
-              ...links.map((l) => ({ value: l, label: l === 'and' ? 'e poi…' : 'se non può, allora…' })),
+              ...(linkRequired(rule) ? [] : [{ value: 'none' as const, label: '— nessuno —' }]),
+              ...links.map((l) => ({ value: l, label: linkLabel[l] })),
             ]}
             onChange={(v) => onChange({ link: v === 'none' ? undefined : v })}
           />
@@ -715,7 +731,7 @@ function RuleCard({
         {rule.link ? (
           <Select
             id={`${p}-eff2`}
-            label={rule.link === 'and' ? 'E poi' : 'Se non può'}
+            label={thenLabel[rule.link]}
             value={effect2}
             options={effects2}
             onChange={(v) => onChange({ effect2: v })}

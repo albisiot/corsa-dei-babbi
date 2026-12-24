@@ -120,7 +120,9 @@ Dal menu, **Crea i tuoi Babbi** apre l'editor:
   (una volta per giro o N volte per gara). Ci sono anche condizioni su distanze e punti, più dadi
   insieme, dado massimo, passi triplicati o all'indietro, ritiri imposti agli altri, movimento senza
   dado, premi e chiusura di fine gara, arrivo esatto al traguardo e un **secondo effetto** collegato
-  al primo («e poi…» oppure «se non può, allora…»). L'editor propone solo combinazioni che il motore sa giocare e scrive da solo la
+  al primo («e poi…» oppure «se non può, allora…»). Infine un Babbo può **copiare** il potere di un altro,
+  **pronosticare** il proprio dado o il vincitore, **sfidare a duello** ai dadi ed **eliminare** dalla
+  gara. L'editor propone solo combinazioni che il motore sa giocare e scrive da solo la
   descrizione in italiano; si può sostituirla con un testo proprio.
 
 I Babbi creati compaiono nel catalogo e, dalla schermata di una nuova partita, si sceglie quali

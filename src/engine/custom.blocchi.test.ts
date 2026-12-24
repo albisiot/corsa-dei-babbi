@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONDITIONS, EFFECTS, TARGETS, TRIGGERS,
-  allowedConditions, allowedEffects, allowedEffects2, allowedLinks, allowedTargets, allowedTargets2,
+  allowedConditions, allowedEffects, allowedEffects2, allowedLinks, allowedTargets, allowedTargets2, linkRequired,
   describeRule, normalizeRule, ruleWarning, validateCustomBabbo,
 } from './custom';
 import { botConfig, runGame } from './simulation';
@@ -273,8 +273,8 @@ describe('descrizioni e combinazioni', () => {
       for (const effect of allowedEffects(t.id)) {
         for (const who of allowedTargets(t.id, effect)) {
           const base = normalizeRule({ when: t.id, effect, who });
-          for (const link of [undefined, ...allowedLinks(base)]) {
-            for (const effect2 of link ? allowedEffects2(t.id) : [undefined]) {
+          for (const link of [...(linkRequired(base) ? [] : [undefined]), ...allowedLinks(base)]) {
+            for (const effect2 of link ? allowedEffects2(t.id, effect) : [undefined]) {
               for (const who2 of effect2 ? allowedTargets2(base, effect2) : [undefined]) {
                 const rule = normalizeRule({ ...base, link, effect2, who2 });
                 expect([rule.effect, rule.who, rule.link, rule.effect2, rule.who2]).toEqual([effect, who, link, effect2, who2]);
@@ -304,7 +304,7 @@ describe('descrizioni e combinazioni', () => {
         amount: rnd(9) - 4, range: rnd(6) + 1, optional: rnd(2) === 0, limit: pick(['always', 'perRound', 'perRace'] as const),
       });
       const link = pick([undefined, ...allowedLinks(base)]);
-      const effect2 = pick(allowedEffects2(when));
+      const effect2 = pick(allowedEffects2(when, effect));
       const rule = normalizeRule({ ...base, link, effect2, who2: pick(allowedTargets2(base, effect2)), amount2: rnd(7) - 3 });
       // Le regole che l'editor segnala possono davvero bloccare una gara: qui hanno un limite.
       return ruleWarning(rule) ? normalizeRule({ ...rule, limit: 'perRace', limitCount: 2 }) : rule;
