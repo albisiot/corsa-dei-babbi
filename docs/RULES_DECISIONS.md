@@ -181,7 +181,7 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
 
 ## 3b. Poteri personalizzati (editor)
 
-- **Formato**: ogni Babbo creato ha da 1 a 3 regole `quando / condizione / chi / effetto /
+- **Formato**: ogni Babbo creato ha da 1 a 10 regole `quando / condizione / chi / effetto /
   quantità / facoltativo / limite`. `normalizeRule` corregge ogni combinazione non ammessa e
   `validateCustomBabbo` rifiuta quelle che non lo sono (anche nei file importati).
 - **Dove scattano**: le regole automatiche si agganciano agli stessi punti dei poteri del gioco
@@ -267,8 +267,8 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
 - **Pronostico sul dado**: si dichiara prima di muoversi e si confronta con la faccia definitiva, dopo
   ritiri e modifiche. Se non si tira non vale. I limiti d'uso contano i pronostici, non i successi.
 - **Pronostico sul vincitore**: si fa prima del primo turno, è pubblico e si può scegliere sé stessi. Si
-  verifica quando viene assegnato il 1° posto. «Prende il primo posto a premio libero» non dà un
-  secondo premio a chi ha già tagliato il traguardo; chi è stato eliminato non riscuote.
+  verifica quando viene assegnato il 1° posto. Chi prevede sé stesso e vince
+  prende con «il primo posto a premio libero» anche il 2° premio; chi è stato eliminato non riscuote.
 - **Copia**: il potere copiato si aggiunge alle regole di chi copia; se ne tiene uno solo alla volta,
   fino a una nuova copia o alla fine della gara. Non si copiano le regole d'inizio gara, le regole di
   copia né i poteri che agiscono solo alla partenza (Smartphone, Raccomandato, Motorino). I Babbi
@@ -283,6 +283,32 @@ La specifica copre 2–6 giocatori; il committente chiede fino a 20. Regole scel
   un inciampo circa 3,5 caselle, un punto circa 3, un punto rubato circa 6 perché sposta due
   totali) e usano la forza 1–10 indicata nell'editor per il draft. Per togliere o rubare punti
   contano solo quelli che l'avversario ha: non sprecano il turno contro chi non ne ha.
+
+### Blocchi speciali dell'editor
+
+Con questi blocchi ogni Babbo può avere fino a 10 regole. `RULESET_VERSION` resta `babbi-1.1`: a
+parità di seme le partite senza questi blocchi danno gli stessi risultati (30 campionati confrontati).
+Unica eccezione voluta: il doppio premio a chi pronostica sé stesso e vince.
+
+- **Trasformazione**: non fa nulla da sola; accende le regole con la condizione «se la regola N è già
+  scattata», che resta vera per tutta la gara.
+- **Potere annullato** (`aura`): si ricontrolla dopo ogni spostamento. Si valuta dal Babbo più indietro:
+  un potere annullato non ne annulla altri. I passi e i punti già presi restano.
+- **Copia continua** (`always`): cambia subito quando cambia il bersaglio. **Aggiungi un potere**
+  accumula senza limite; le regole di partenza e di copia non si copiano mai.
+- **Bluff**: il numero segreto lo indovina il primo avversario che precede nell'ordine dei turni. Non
+  conta come tiro e non compare in cronaca finché non c'è la risposta. Le CPU non lo guardano.
+- **Ritiro offerto o imposto**: una volta per regola e per turno, prima dei poteri di chi ha tirato.
+- **Turno successivo**: l'ordine riparte da chi lo prende; chi viene saltato non recupera il turno.
+- **Primo arrivo impedito** («sta per tagliare il traguardo»): vale solo per gli altri Babbi, mai per chi
+  ha il potere.
+- **Quando scatta il potere di un altro**: una volta per potere e per passo del turno; ciò che ne deriva
+  non conta, altrimenti due Babbi così si rincorrerebbero.
+- **Caselle occupate che non consumano passi**: solo nel movimento del turno.
+- **Segue chi parte**: lo segue da solo, fin dove arriva, soltanto in avanti e anche al traguardo.
+- **Scambio di giocatori**: si scambiano i proprietari in gara; posizioni e poteri restano ai Babbi.
+- **Gare successive**: il Babbo corre in più, una sola iscrizione, senza consumare la carta scelta.
+- **Pronostico su sé stesso**: se vince, chi prende «il primo posto libero» riceve anche il secondo premio.
 
 ## 3c. Sandbox
 

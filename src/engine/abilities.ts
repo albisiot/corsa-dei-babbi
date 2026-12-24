@@ -5,6 +5,7 @@ import {
   customArrival,
   customFace,
   customFinish,
+  customMainPass,
   customMoveMods,
   customPass,
   customTurnStart,
@@ -65,9 +66,17 @@ export type Effect =
   /** Il Babbo è eliminato dalla gara (poteri personalizzati). */
   | { t: 'out'; racerId: string; src: Src; ifAt?: number }
   /** Copia il potere di un Babbo in gara, uno indicato o, senza indicazioni, uno pescato a caso. */
-  | { t: 'copy'; racerId: string; from?: string; power?: string; src: Src }
+  | { t: 'copy'; racerId: string; from?: string; power?: string; more?: boolean; src: Src }
   /** Sfida ai dadi fra due Babbi: a pari merito vince chi sfida (poteri personalizzati). */
   | { t: 'duel'; racerId: string; rival: string; src: Src; ifAt?: number; outcome: (won: boolean) => Effect[] }
+  /** Tira un dado e guarda se esce la stessa faccia (poteri personalizzati). */
+  | { t: 'match'; racerId: string; face: number; src: Src; outcome: (same: boolean) => Effect[] }
+  /** Il turno successivo è suo e l'ordine riparte da lui (poteri personalizzati). */
+  | { t: 'next'; racerId: string; src: Src }
+  /** I due Babbi si scambiano il giocatore (poteri personalizzati). */
+  | { t: 'swapOwner'; a: string; b: string; src: Src }
+  /** Correrà anche nelle gare successive (poteri personalizzati). */
+  | { t: 'rerun'; racerId: string; src: Src }
   /** Prende il primo posto a premio ancora libero (pronostico sul vincitore). */
   | { t: 'place'; racerId: string; src: Src }
   /** Effetti decisi solo quando tocca a loro: secondi effetti e «se non può» (poteri personalizzati). */
@@ -205,8 +214,12 @@ function targetList(state: GameState, prefix: string, verb: string, targets: Rac
     .map((t) => ({ id: `${prefix}:${t.id}`, label: `${verb} ${racerLabel(state, t)}`, detail: `casella ${t.pos}`, targetId: t.id }));
 }
 
-export function preOptions(state: GameState, r: RaceRacer): { title: string; options: DecisionOption[] } | null {
-  const ab = abilityOf(r);
+/** Poteri del gioco da proporre prima di muoversi, nell'ordine (più d'uno solo per chi ne accumula). */
+export function preAbilities(r: RaceRacer): (string | null)[] {
+  return [abilityOf(r), ...(r.muted ? [] : (r.copiedMore ?? []))];
+}
+
+export function preOptions(state: GameState, r: RaceRacer, ab: string | null = abilityOf(r)): { title: string; options: DecisionOption[] } | null {
   if (ab === 'telecomando' && !r.mem.once.telecomando) {
     const targets = activeRacers(state).filter((o) => o.id !== r.id && !o.tripped);
     if (targets.length === 0) return null;
@@ -298,8 +311,7 @@ export function preOptions(state: GameState, r: RaceRacer): { title: string; opt
   return null;
 }
 
-export function applyPre(state: GameState, r: RaceRacer, turn: TurnState, optionId: string): Effect[] {
-  const ab = abilityOf(r);
+export function applyPre(state: GameState, r: RaceRacer, turn: TurnState, optionId: string, ab: string | null = abilityOf(r)): Effect[] {
   if (optionId === 'skip') return [];
   if (ab === 'telecomando' && optionId.startsWith('trip:')) {
     const targetId = optionId.slice(5);
@@ -628,7 +640,23 @@ export function computeMainMove(state: GameState, r: RaceRacer, turn: TurnState)
   const reverse = mine && imposed ? undefined : (mine ?? imposed ?? undefined);
   const doubled = r.mem.rested;
   if (doubled) total = total * 2 + 1;
+  if (custom.leap && total > 0) {
+    const far = leapDistance(others.map((o) => o.pos), r.pos, total, reverse ? -1 : 1, track.finishIndex);
+    if (far !== total) mods.push({ abilityId: custom.leap.abilityId as string, racerId: r.id, delta: 0, text: `salta ${far - total === 1 ? '1 casella occupata' : `${far - total} caselle occupate`}`, inBase: true });
+    total = far;
+  }
   return { base, mods, doubled, distance: Math.max(0, total), reverse, after: custom.after };
+}
+
+/** Distanza coperta se le caselle occupate dagli altri non consumano passi. */
+function leapDistance(busy: number[], from: number, steps: number, dir: 1 | -1, finish: number): number {
+  let at = from;
+  let left = steps;
+  while (left > 0) {
+    at += dir;
+    if (at <= 0 || at >= finish || !busy.includes(at)) left -= 1;
+  }
+  return Math.abs(at - from);
 }
 
 /** È da solo all'ultimo (o al primo) posto? */
@@ -671,9 +699,8 @@ export function arrivalTriggers(state: GameState, r: RaceRacer, src: Src): Effec
   const actives = activeRacers(state);
   for (const a of priorityOrder(state)) {
     if (!isActive(a)) continue;
-    const ab = abilityOf(a);
     if (a.id !== r.id && a.pos === at) {
-      if (ab === 'barbecue' && usesLeft(a, 'barbecue') > 0) {
+      if (has(a, 'barbecue') && usesLeft(a, 'barbecue') > 0) {
         out.push({
           t: 'points',
           playerId: a.ownerId,
@@ -682,18 +709,21 @@ export function arrivalTriggers(state: GameState, r: RaceRacer, src: Src): Effec
           ifRacerAt: { racerId: r.id, pos: at },
           src: abilitySrc(a, 'barbecue'),
         });
-      } else if (ab === 'tassista' && src.abilityId !== 'tassista' && onceInChain(state, `tassista#${a.id}#${r.id}`)) {
+      }
+      if (has(a, 'tassista') && src.abilityId !== 'tassista' && onceInChain(state, `tassista#${a.id}#${r.id}`)) {
         out.push({ t: 'move', racerId: r.id, delta: 2, ifAt: at, src: abilitySrc(a, 'tassista') });
         out.push({ t: 'move', racerId: a.id, delta: 2, ifAt: at, src: abilitySrc(a, 'tassista') });
-      } else if (ab === 'karaoke') {
+      }
+      if (has(a, 'karaoke')) {
         out.push({ t: 'move', racerId: r.id, delta: -1, ifAt: at, src: abilitySrc(a, 'karaoke') });
-      } else if (ab === 'affittacamere' && a.ownerId !== r.ownerId && onceInChain(state, `affittacamere#${a.id}#${r.id}`)) {
+      }
+      if (has(a, 'affittacamere') && a.ownerId !== r.ownerId && onceInChain(state, `affittacamere#${a.id}#${r.id}`)) {
         out.push({ t: 'toll', guest: r.id, host: a.id, at, src: abilitySrc(a, 'affittacamere') });
       }
       if (a.mem.scooters) out.push({ t: 'scooter', from: a.id, to: r.id, at });
     }
     out.push(...customArrival(state, a, r, at, src));
-    if (a.id === r.id && ab === 'fotografo' && usesLeft(r, 'fotografo') > 0) {
+    if (a.id === r.id && has(a, 'fotografo') && usesLeft(r, 'fotografo') > 0) {
       const company = actives.filter((o) => o.id !== r.id && o.pos === at).length;
       if (company >= 2) {
         out.push({
@@ -728,6 +758,7 @@ export function passTriggers(state: GameState, mover: RaceRacer, passed: RaceRac
   if (passed.length > 0 && src.kind === 'main' && has(mover, 'selfie') && usesLeft(mover, 'selfie') > 0) {
     out.push({ t: 'points', playerId: mover.ownerId, delta: 1, racerId: mover.id, src: abilitySrc(mover, 'selfie') });
   }
+  if (passed.length > 0 && src.kind === 'main') out.push(...customMainPass(state, mover));
   return out;
 }
 

@@ -55,12 +55,13 @@ export function getRacer(state: GameState, racerId: string): RaceRacer {
  * potere lo aggiunge alle sue regole (vedi customOf), quindi anche qui vale quello copiato.
  */
 export function abilityOf(r: RaceRacer): string | null {
+  if (r.muted) return null;
   if (r.babboId === 'copione') return r.copied;
   return r.copied ?? r.babboId;
 }
 
 export function has(r: RaceRacer, abilityId: string): boolean {
-  return r.status === 'active' && abilityOf(r) === abilityId;
+  return r.status === 'active' && (abilityOf(r) === abilityId || (!r.muted && r.copiedMore?.includes(abilityId) === true));
 }
 
 export function isActive(r: RaceRacer): boolean {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getBabbo } from './babbi';
-import { describeRule, normalizeRule, syncGameBabbi, validateCustomBabbo, withAutoText } from './custom';
+import { MAX_RULES, describeRule, normalizeRule, syncGameBabbi, validateCustomBabbo, withAutoText } from './custom';
 import { applyCommand, createGame, validateConfig } from './game';
 import { botCommand } from './bots';
 import { botConfig, runGame } from './simulation';
@@ -73,7 +73,7 @@ describe('editor: regole e descrizioni', () => {
     bad.rules = [{ when: 'afterRoll', cond: 'always', who: 'allOthers', effect: 'move', amount: 2, limit: 'always' }];
     expect(validateCustomBabbo(bad).join(' ')).toContain('combinazione');
     expect(validateCustomBabbo({ ...babbo('e', [{}]), look: { ...LOOK, hat: 'corona' } }).join(' ')).toContain('aspetto');
-    expect(validateCustomBabbo({ ...babbo('f', [{}]), rules: [{}, {}, {}, {}].map((r) => normalizeRule(r)) }).join(' ')).toContain('regole');
+    expect(validateCustomBabbo({ ...babbo('f', [{}]), rules: Array.from({ length: MAX_RULES + 1 }, () => normalizeRule({})) }).join(' ')).toContain('regole');
   });
 });
 
@@ -609,8 +609,10 @@ describe('blocchi piccoli', () => {
     let t = race(b, [{ babbo: 'pescatore' }, { babbo: b.id, pos: 5 }], { dice: [2] });
     t = playTurn(t);
     expect(pos(t, 0)).toBe(2);
-    // Non si può annullare il proprio movimento.
-    expect(normalizeRule({ when: 'ownMove', effect: 'cancelMove' }).effect).not.toBe('cancelMove');
+    // Può rinunciare anche al proprio movimento.
+    const lazy = babbo('pigro', [{ when: 'ownMove', cond: 'faceIs', condValue: 1, effect: 'cancelMove' }]);
+    expect(pos(playTurn(race(lazy, [{ babbo: lazy.id, pos: 5 }, { babbo: 'pescatore' }], { dice: [1] })), 0)).toBe(5);
+    expect(pos(playTurn(race(lazy, [{ babbo: lazy.id, pos: 5 }, { babbo: 'pescatore' }], { dice: [2] })), 0)).toBe(7);
   });
 
   it('i file importati con i blocchi piccoli sono controllati', () => {

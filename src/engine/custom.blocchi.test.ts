@@ -268,8 +268,11 @@ describe('descrizioni e combinazioni', () => {
     expect(ruleWarning(normalizeRule({ when: 'turnStart', effect: 'move' }))).toBeNull();
   });
 
-  it('ogni combinazione offerta dall\'editor è valida e ha una descrizione completa', () => {
-    for (const t of TRIGGERS) {
+  // Sono decine di migliaia: si raccolgono gli errori e si controlla una volta sola per momento.
+  it.each(TRIGGERS.map((t) => [t.id, t] as const))('ogni combinazione offerta dall\'editor è valida e descritta: %s', (_, t) => {
+    const wrong: string[] = [];
+    let seen = 0;
+    {
       for (const effect of allowedEffects(t.id)) {
         for (const who of allowedTargets(t.id, effect)) {
           const base = normalizeRule({ when: t.id, effect, who });
@@ -277,9 +280,10 @@ describe('descrizioni e combinazioni', () => {
             for (const effect2 of link ? allowedEffects2(t.id, effect) : [undefined]) {
               for (const who2 of effect2 ? allowedTargets2(base, effect2) : [undefined]) {
                 const rule = normalizeRule({ ...base, link, effect2, who2 });
-                expect([rule.effect, rule.who, rule.link, rule.effect2, rule.who2]).toEqual([effect, who, link, effect2, who2]);
-                expect(normalizeRule(rule)).toEqual(rule);
-                expect(describeRule(rule)).not.toMatch(/\bN\b|undefined|NaN| {2}/);
+                const same = rule.effect === effect && rule.who === who && rule.link === link && rule.effect2 === effect2 && rule.who2 === who2;
+                const text = describeRule(rule);
+                seen += 1;
+                if (!same || JSON.stringify(normalizeRule(rule)) !== JSON.stringify(rule) || /\bN\b|undefined|NaN| {2}/.test(text)) wrong.push(`${JSON.stringify(rule)} ${text}`);
               }
             }
           }
@@ -289,6 +293,11 @@ describe('descrizioni e combinazioni', () => {
         expect(describeRule(normalizeRule({ when: t.id, cond }))).not.toMatch(/\bN\b|undefined/);
       }
     }
+    expect(seen).toBeGreaterThan(0);
+    expect(wrong).toEqual([]);
+  });
+
+  it('nessun nome doppio nel vocabolario', () => {
     expect(new Set([...CONDITIONS, ...EFFECTS, ...TARGETS].map((x) => x.id)).size).toBe(CONDITIONS.length + EFFECTS.length + TARGETS.length);
   });
 

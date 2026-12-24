@@ -34,6 +34,7 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
 | Blocchi piccoli: torna alla partenza, «per ogni…», tutti gli ultimi/primi, raddoppio del dado con inciampo, movimento annullato | fatto | `src/engine/custom.ts`, `src/engine/race.ts` |
 | Blocchi dai documenti: condizioni su distanze e punti, dado e movimento, effetti collegati, fine gara | fatto | `src/engine/custom.ts`, `src/engine/race.ts` |
 | Editor: copia dei poteri, pronostici, duelli, eliminazione | fatto | `src/engine/custom.ts`, `src/engine/race.ts` |
+| Editor: trasformazioni, poteri annullati, bluff, scambio di giocatori, ordine dei turni e altri blocchi speciali | fatto | `src/engine/custom.ts`, `src/engine/race.ts`, `src/engine/custom.personaggi.test.ts` |
 | Editor di piste | da fare | `registerTrack` e `validateTrack` già pronti |
 | Simulatore nell'interfaccia (Web Worker, CSV/JSON) | da fare | oggi esiste come test (`npm run simulate`) |
 | Test end-to-end nel browser (Playwright) | da fare | verifiche manuali eseguite, vedi sotto |
@@ -42,7 +43,7 @@ poteri. Mancano l'editor di piste, il simulatore nell'interfaccia e il multiplay
 
 ## Test automatici
 
-`npm test`: 296 test in 11 file, tutti verdi.
+`npm test`: 361 test in 12 file, tutti verdi.
 
 - `src/engine/rules.test.ts`: punteggi e posti a premio, ordini del draft, mazzo a 20 giocatori,
   validazione della configurazione e delle piste, movimenti, caselle, sorpassi, fine gara, pareggi,

@@ -212,7 +212,7 @@ function Selection({ game, dispatch, secret }: { game: GameState; dispatch: Disp
   const humansPending = pending.filter((id) => player(id).controller === 'human');
   const totalHumans = game.players.filter((p) => p.controller === 'human').length;
   const track = getTrack(game.config.trackIds[game.raceIndex]);
-  const prizes = placePoints(game.raceIndex, game.config.racesCount, placesFor(game.players.length * rpr));
+  const prizes = placePoints(game.raceIndex, game.config.racesCount, placesFor(game.players.length * rpr + (game.reruns?.length ?? 0)));
   const current = humansPending[0] ?? null;
   const needPass = secret && totalHumans > 1 && current !== null && revealedFor !== current;
 
@@ -397,6 +397,8 @@ export function Race({ game, dispatch, paused }: { game: GameState; dispatch: Di
                       <small>
                         {p.name}
                         {r.copied ? ` · copia ${getBabbo(r.copied).name}` : ''}
+                        {r.copiedMore?.length ? ` · ha anche ${r.copiedMore.map((id) => getBabbo(id).name).join(', ')}` : ''}
+                        {r.muted && r.status === 'active' ? ' · senza potere' : ''}
                       </small>
                     </span>
                     <span className="st-pos">
@@ -527,7 +529,7 @@ function RaceResults({ game, dispatch }: { game: GameState; dispatch: Dispatch }
         </h1>
         <ol className="podium">
           {h.podium.map((p) => (
-            <li key={p.racerId} className={`place-${p.place}`}>
+            <li key={p.place} className={`place-${p.place}`}>
               <span className="medal">{p.place}°</span>
               <BabboFace babboId={p.babboId} size={72} />
               <b>{getBabbo(p.babboId).name}</b>

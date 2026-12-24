@@ -526,7 +526,10 @@ function amountLabel(rule: Pick<CustomRule, 'when' | 'effect' | 'stake'>): (n: n
     case 'rollBest':
     case 'rollWorst':
     case 'rollSum':
+    case 'rollPair':
       return (n) => `${n} dadi`;
+    case 'moveCloser':
+      return (n) => `di ${n} ${n === 1 ? 'casella' : 'caselle'}`;
     case 'walk':
       return (n) => `${n} ${n === 1 ? 'passo' : 'passi'}`;
     case 'setFace':
@@ -604,8 +607,8 @@ function RuleCard({
   const links = allowedLinks(rule);
   const effect2 = rule.effect2 ?? 'none';
   const duel = rule.effect === 'duel';
-  const linkLabel = { and: 'e poi…', else: 'se non può, allora…', win: duel ? 'se vince…' : 'se indovina…', lose: duel ? 'se perde…' : 'se sbaglia…' };
-  const thenLabel = { and: 'E poi', else: 'Se non può', win: duel ? 'Se vince' : 'Se indovina', lose: duel ? 'Se perde' : 'Se sbaglia' };
+  const linkLabel = { and: 'e poi…', else: 'se non può, allora…', win: rule.effect === 'match' ? 'se esce lo stesso numero…' : duel ? 'se vince…' : 'se indovina…', lose: rule.effect === 'match' ? 'se esce un altro numero…' : duel ? 'se perde…' : 'se sbaglia…' };
+  const thenLabel = { and: 'E poi', else: 'Se non può', win: rule.effect === 'match' ? 'Se è lo stesso' : duel ? 'Se vince' : 'Se indovina', lose: rule.effect === 'match' ? 'Se è un altro' : duel ? 'Se perde' : 'Se sbaglia' };
   const effects2 = allowedEffects2(rule.when, rule.effect).map(effectOption);
   const targets2 = allowedTargets2(rule, effect2).map(targetOption);
   const range2Spec = TARGETS.find((x) => x.id === rule.who2)?.range;
@@ -781,7 +784,7 @@ function RuleCard({
           />
         ) : null}
       </div>
-      {om === 'choice' ? (
+      {om === 'choice' && rule.effect !== 'offerReroll' ? (
         <label className="check">
           <input type="checkbox" id={`${p}-opt`} checked={rule.optional === true} onChange={(e) => onChange({ optional: e.target.checked })} />
           Facoltativo: chi gioca sceglie se usarlo

@@ -108,7 +108,7 @@ Dal menu, **Crea i tuoi Babbi** apre l'editor:
 
 - **Identità**: nome, nome del potere, tipo e una forza da 1 a 10 che le CPU usano nel draft.
 - **Aspetto**: pelle, capelli, maglia, cappello, barba e occhiali, con anteprima dal vivo.
-- **Potere**: da 1 a 3 regole. Ogni regola dice *quando* scatta (inizio gara, inizio turno, prima di
+- **Potere**: da 1 a 10 regole. Ogni regola dice *quando* scatta (inizio gara, inizio turno, prima di
   muoversi, al posto del tiro, dopo il tiro, quando si muove, quando qualcuno si ferma sulla sua
   casella, quando sorpassa o viene sorpassato, quando dovrebbe inciampare o arretrare…), *se*
   valgono fino a due condizioni (posizione in gara, dado, casella speciale su cui si trova…),

@@ -1,8 +1,8 @@
 // Bot "semplice": usa la stessa API dei giocatori umani e solo informazioni pubbliche.
 // La casualità dei bot deriva da un hash dello stato, separata dal PRNG della partita.
 import { getBabbo } from './babbi';
-import { condominioTargets, rimorchioCell } from './abilities';
-import { abilityOf, activeRacers, getPlayer, getRacer, has, race } from './core';
+import { condominioTargets, preAbilities, rimorchioCell } from './abilities';
+import { activeRacers, getPlayer, getRacer, has, race } from './core';
 import { customOf, isChoice, ruleTargets, ruleValue, secondValue, syncGameBabbi } from './custom';
 import { getLegalCommands, pendingPlayers } from './game';
 import { hashInts, nextFloat } from './rng';
@@ -49,7 +49,7 @@ function chooseOption(state: GameState): string {
   switch (d.kind) {
     case 'pre': {
       if (ids.includes('pari')) return nextFloat(rnd) < 0.5 ? 'pari' : 'dispari';
-      const ab = abilityOf(r);
+      const ab = preAbilities(r)[turn?.preAb ?? 0];
       const rivals = activeRacers(state).filter((o) => o.ownerId !== r.ownerId);
       if (ab === 'rimorchio') {
         const to = rimorchioCell(state, r);
@@ -135,6 +135,17 @@ function chooseOption(state: GameState): string {
     }
     case 'extra':
       return r.tripped ? 'skip' : 'use';
+    case 'offer': {
+      const face = turn?.face ?? 3;
+      const many = ids.filter((x) => x.startsWith('pick:') || x.startsWith('bet:'));
+      if (ids[0].startsWith('pick:')) return many.reduce((best, x) => (landingValue(state, r, Number(x.slice(5))) > landingValue(state, r, Number(best.slice(5))) ? x : best), many[0]);
+      // Di solito si scelgono numeri alti; il numero segreto non viene mai guardato.
+      if (ids[0].startsWith('bet:')) return `bet:${4 + Math.floor(nextFloat(rnd) * 3)}`;
+      const roller = turn ? getRacer(state, turn.racerId) : r;
+      const avg = [1, 2, 3, 4, 5, 6].reduce((s, f) => s + landingValue(state, roller, f), 0) / 6;
+      const better = landingValue(state, roller, face) < avg;
+      return better === (roller.ownerId === r.ownerId) ? 'use' : 'skip';
+    }
     case 'start': {
       // Prima del via si conoscono solo i poteri: si sceglie il più forte.
       const rating = (id: string) => getBabbo(id.startsWith('power:') ? id.slice(6) : getRacer(state, id.slice(7)).babboId).rating;
@@ -163,6 +174,14 @@ function chooseCustom(state: GameState, r: RaceRacer, ruleIndex: number, ids: st
   if ((rule.effect === 'flip' || rule.effect === 'setFace' || rule.effect === 'doubleDie') && face !== null) {
     const alt = rule.effect === 'flip' ? (7 - face) * k : rule.effect === 'setFace' ? (rule.amount ?? 6) * k : face * 2;
     return landingValue(state, r, alt) - cost > landingValue(state, r, face * k) ? 'use' : 'skip';
+  }
+  if (ids[0].startsWith('bluff:')) return `bluff:${4 + Math.floor(nextFloat(botRng(state, ruleIndex)) * 3)}`;
+  if (rule.effect === 'push' && face !== null) {
+    const sum = face + (turn?.extraRoll ?? 0);
+    const last = turn?.lastPush ?? face;
+    const win = (6 - last) / 6;
+    if (r.pos + sum >= getTrack(race(state).trackId).finishIndex) return 'skip';
+    return win * ((last + 7) / 2) > (1 - win) * sum + cost ? 'use' : 'skip';
   }
   const guesses = ids.filter((x) => x.startsWith('guess:'));
   if (guesses.length > 0) {

@@ -73,6 +73,10 @@ export interface RacerMemory {
   rested: boolean;
   /** Motorini guidati (Babbo Motorino, o chi glieli ha portati via). */
   scooters?: number;
+  /** Compagno scelto al via (poteri personalizzati). */
+  bond?: string;
+  /** Regole già scattate, per le condizioni «se la regola N è già scattata». */
+  fired?: Record<string, true>;
 }
 
 export interface RaceRacer {
@@ -85,11 +89,15 @@ export interface RaceRacer {
   tripped: boolean;
   /** Potere copiato (Babbo Copione, o un Babbo personalizzato con l'effetto «copia»). */
   copied: string | null;
+  /** Altri poteri accumulati (poteri personalizzati). */
+  copiedMore?: string[];
+  /** Il suo potere è annullato da un altro Babbo. */
+  muted?: boolean;
   place: number | null;
   mem: RacerMemory;
 }
 
-export type DecisionKind = 'pre' | 'action' | 'reroll' | 'post' | 'extra' | 'custom' | 'start';
+export type DecisionKind = 'pre' | 'action' | 'reroll' | 'post' | 'extra' | 'custom' | 'start' | 'offer';
 
 export interface DecisionOption {
   id: string;
@@ -108,6 +116,8 @@ export interface Decision {
   options: DecisionOption[];
   /** Regola del potere personalizzato a cui si riferisce la scelta (solo kind 'custom'). */
   ruleIndex?: number;
+  /** Ritiro proposto o imposto da un altro Babbo (solo kind 'offer'). */
+  offer?: { racerId: string; rule: number };
 }
 
 export type TurnStage = 'start' | 'pre' | 'action' | 'substitute' | 'reroll' | 'post' | 'commit' | 'move' | 'end';
@@ -141,6 +151,18 @@ export interface TurnState {
   cUsed?: number[];
   /** Poteri personalizzati: regola scelta al posto del tiro. */
   subRule?: number;
+  /** Casella d'inizio turno. */
+  from?: number;
+  /** Prossimo potere del gioco da proporre prima di muoversi, per chi ne ha più d'uno. */
+  preAb?: number;
+  /** Poteri personalizzati: si muove anche se era inciampato. */
+  slid?: boolean;
+  /** Poteri personalizzati: ritiri già proposti in questo turno. */
+  offers?: string[];
+  /** Poteri personalizzati: valori fra cui scegliere il dado. */
+  picks?: number[];
+  /** Poteri personalizzati: numero scelto in segreto. */
+  bluff?: number;
   /** Poteri personalizzati: pronostici sul dado di questo turno. */
   guesses?: { rule: number; value: string }[];
   /** Fine turno: effetti fissi (crampi) già applicati. */
@@ -159,6 +181,10 @@ export interface RaceState {
   podium: string[];
   turn: TurnState | null;
   extraNext: string | null;
+  /** Babbo da cui riparte l'ordine dei turni (poteri personalizzati). */
+  turnTo?: string;
+  /** Ultima voce di cronaca già esaminata per «quando scatta il potere di un altro». */
+  powerSeen?: number;
   lastFace: { racerId: string; face: number } | null;
   /** Ultimo movimento principale, per l'interfaccia. */
   lastRoll: { racerId: string; face: number | null; extra: number | null; distance: number; note: string } | null;
@@ -236,6 +262,8 @@ export interface GameState {
   history: RaceSummary[];
   /** Giocatore che inizierà la prossima gara (calcolato a fine gara). */
   nextStartPlayerId: string | null;
+  /** Babbi che corrono anche nelle gare successive, in più (poteri personalizzati). */
+  reruns?: { playerId: string; cardId: string; babboId: string }[];
   /** Solo test/sandbox: dadi imposti, consumati prima del PRNG. */
   forcedDice?: number[];
 }
@@ -329,7 +357,17 @@ export type CustomTrigger =
   | 'otherStops'
   /** Un altro Babbo supererebbe il traguardo invece di arrivarci esatto. */
   | 'otherOvershoots'
-  | 'raceEnd';
+  | 'raceEnd'
+  | 'otherTurnEnd'
+  | 'otherWouldFinish'
+  | 'otherLeaves'
+  | 'otherPower'
+  /** Il movimento del turno supera almeno un Babbo (una volta per movimento). */
+  | 'mainPasses'
+  | 'trippedTurn'
+  /** Sempre valide: su ogni altro Babbo, oppure su di sé. */
+  | 'aura'
+  | 'always';
 
 /** Condizione, valutata dal punto di vista del Babbo che ha il potere. */
 export type CustomCondition =
@@ -372,7 +410,15 @@ export type CustomCondition =
   | 'otherCellExactly'
   | 'onPodium'
   | 'offPodium'
-  | 'placeIs';
+  | 'placeIs'
+  | 'otherMovedAtMost'
+  | 'noWinnerYet'
+  | 'ruleFired'
+  | 'wasTripped'
+  | 'bondWithin'
+  | 'otherIsNext'
+  | 'otherWon'
+  | 'turnFaceIs';
 
 /** Chi subisce l'effetto. */
 export type CustomTarget =
@@ -395,11 +441,15 @@ export type CustomTarget =
   | 'drawnOne'
   | 'drawnThree'
   | 'lastWinner'
+  | 'chosenNear'
+  | 'pairCell'
+  | 'bonded'
+  | 'aheadRoll'
   /** Solo per il secondo effetto: gli stessi Babbi del primo. */
   | 'same';
 
 /** "Per ogni…": moltiplica la quantità di una regola. */
-export type CustomScale = 'othersOnCell' | 'othersAhead' | 'othersBehind';
+export type CustomScale = 'othersOnCell' | 'othersAhead' | 'othersBehind' | 'ownPoints';
 
 /** Che cosa succede. */
 export type CustomEffect =
@@ -441,7 +491,26 @@ export type CustomEffect =
   | 'guessParity'
   | 'predictWinner'
   /** Solo come secondo effetto di un pronostico sul vincitore. */
-  | 'takePlace';
+  | 'takePlace'
+  | 'offerReroll'
+  | 'match'
+  | 'moveFace'
+  | 'bluff'
+  | 'leap'
+  | 'moveCloser'
+  | 'nextTurn'
+  | 'mark'
+  | 'copyMore'
+  | 'silence'
+  | 'slide'
+  | 'rerun'
+  | 'push'
+  | 'bond'
+  | 'warpBehind'
+  | 'rollPair'
+  | 'swapOwner'
+  | 'mount'
+  | 'follow';
 
 /**
  * Secondo effetto: "e poi" (dopo il primo), "altrimenti" (se il primo non è possibile);
@@ -484,7 +553,7 @@ export interface CustomRule {
 
 export interface CustomBabboDef extends BabboDef {
   custom: true;
-  /** Da 1 a 3 regole, valutate nell'ordine. */
+  /** Da 1 a MAX_RULES regole, valutate nell'ordine. */
   rules: CustomRule[];
 }
 
